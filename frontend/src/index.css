@@ -1,0 +1,55 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/instrument-sans';
+@import 'leaflet/dist/leaflet.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background-color: #F1F4F6;
+    color: #10212E;
+    font-family: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    font-size: 14.5px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 {
+    font-family: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', system-ui, sans-serif;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+  }
+  :focus-visible { outline: 2px solid #0B6E8A; outline-offset: 2px; }
+  ::selection { background: #BFE0EA; }
+  input[type='checkbox'], input[type='radio'] { accent-color: #0B6E8A; width: 15px; height: 15px; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  /* A form written the way the office writes it: label on the left, value on the right, a hairline between rows. */
+  .rows > .field { display: block; padding: 0.7rem 0; border-top: 1px solid #E3E9ED; }
+  .rows > .field:first-child { border-top: 0; padding-top: 0; }
+  .rows > .field:last-child { padding-bottom: 0; }
+  @media (min-width: 720px) {
+    .rows > .field { display: grid; grid-template-columns: 11.5rem minmax(0, 34rem); column-gap: 1.25rem; align-items: start; }
+    .rows > .field > .field-label { padding-top: 0.5rem; }
+  }
+  /* Tables never scroll sideways: columns share the width and long text is clipped with an ellipsis. */
+  .ledger table { width: 100%; table-layout: fixed; }
+  .ledger th { text-align: left; font-weight: 600; font-size: 12.5px; color: #566873; padding: 0.6rem 0.85rem; border-bottom: 2px solid #10212E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #fff; }
+  .ledger td { padding: 0.7rem 0.85rem; border-bottom: 1px solid #E3E9ED; vertical-align: middle; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ledger tbody tr:hover td { background: #F6F9FA; }
+  .ledger tbody tr[data-row] { cursor: pointer; }
+  .ledger tbody tr[data-row]:focus-visible { outline: 2px solid #0B6E8A; outline-offset: -2px; }
+}
+
+* { scrollbar-width: thin; scrollbar-color: #B7C5CD transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+.leaflet-container { font-family: inherit; z-index: 0; }

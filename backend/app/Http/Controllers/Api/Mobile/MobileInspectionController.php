@@ -1,0 +1,149 @@
+<?php
+
+namespace App\Http\Controllers\Api\Mobile;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\MobileInspectionResource;
+use App\Models\Inspection;
+use App\Services\InspectionScorer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+/** The inspections the office assigned to the signed-in inspector, and sending the finished one back. */
+class MobileInspectionController extends Controller
+{
+    private const WITH = ['establishment.latestPermit', 'aides', 'items', 'photos'];
+
+    /** GET /api/inspector/inspections?status=pending|completed */
+    public function index(Request $request)
+    {
+        $rows = Inspection::with(self::WITH)
+            ->where('inspector_id', $request->user()->personnel_id)
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->orderBy('inspected_on', $request->query('status') === 'completed' ? 'desc' : 'asc')
+            ->orderBy('id')
+            ->get();
+
+        return MobileInspectionResource::collection($rows);
+    }
+
+    /** GET /api/inspector/inspections/{id} */
+    public function show(Request $request, int $id)
+    {
+        return new MobileInspectionResource($this->owned($request, $id));
+    }
+
+    /** POST /api/inspector/inspections/{id}/submit  (multipart/form-data) */
+    public function submit(Request $request, int $id)
+    {
+        $inspection = $this->owned($request, $id);
+
+        if ($inspection->status === Inspection::COMPLETED) {
+            return response()->json(['message' => 'This inspection was already submitted.'], 409);
+        }
+
+        // Multipart bodies carry the checklist as a JSON string.
+        if (is_string($request->input('checklist'))) {
+            $request->merge(['checklist' => json_decode($request->input('checklist'), true) ?? []]);
+        }
+
+        $d = $request->validate([
+            'inspected_on' => ['required', 'date', 'before_or_equal:today'],
+            'remarks' => ['nullable', 'string', 'max:5000'],
+            'received_by' => ['nullable', 'string', 'max:150'],
+            'personnel_count' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'health_certificates' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'team' => ['nullable', 'array', 'max:4'],
+            'team.*' => ['distinct', 'integer', \Illuminate\Validation\Rule::exists('personnel', 'id')->where('role', 'aide')],
+            'checklist' => ['nullable', 'array', 'max:20'],
+            'checklist.*.item' => ['required', 'string', 'max:255'],
+            'checklist.*.passed' => ['required', 'boolean'],
+            'checklist.*.assessment' => ['nullable', 'string', 'max:1000'],
+            'checklist.*.measure' => ['nullable', 'string', 'max:1000'],
+            'photos' => ['nullable', 'array', 'max:10'],
+            'photos.*' => ['image', 'max:5120'],
+            'owner_signature' => ['nullable', 'image', 'max:2048'],
+        ]);
+
+        $food = $inspection->establishment->classification === 'food';
+        $failed = $food ? $this->failedItems($d['checklist'] ?? []) : [];
+
+        DB::transaction(function () use ($request, $inspection, $d, $food, $failed) {
+            $date = \Illuminate\Support\Carbon::parse($d['inspected_on']);
+
+            $inspection->fill([
+                'status' => Inspection::COMPLETED,
+                'inspected_on' => $date,
+                'expires_on' => $date->copy()->endOfYear(),
+                'personnel_count' => $d['personnel_count'] ?? $inspection->personnel_count,
+                'certificate_count' => $d['health_certificates'] ?? $inspection->certificate_count,
+                'violations' => $d['remarks'] ?? null,
+                'received_by' => $d['received_by'] ?? null,
+                'latitude' => $d['latitude'] ?? null,
+                'longitude' => $d['longitude'] ?? null,
+                'submitted_at' => now(),
+                'submitted_via' => 'mobile',
+            ] + ($food
+                ? InspectionScorer::score(count($failed))     // scores are worked out here, never trusted from the phone
+                : ['demerit_total' => 0, 'rating' => null, 'standard' => null]));
+            $inspection->save();
+
+            $inspection->aides()->sync($d['team'] ?? []);
+            $inspection->syncAideNumbers();
+
+            $inspection->items()->delete();
+            foreach ($failed as $no => $row) {
+                $inspection->items()->create([
+                    'item_no' => $no,
+                    'assessment' => $row['assessment'] ?? null,
+                    'corrective_measure' => $row['measure'] ?? null,
+                ]);
+            }
+
+            foreach ($request->file('photos', []) as $photo) {
+                $inspection->photos()->create(['path' => $photo->store("inspections/{$inspection->id}", 'public')]);
+            }
+            if ($request->hasFile('owner_signature')) {
+                $inspection->update(['owner_signature_path' => $request->file('owner_signature')->store("signatures/{$inspection->id}", 'public')]);
+            }
+        });
+
+        return new MobileInspectionResource($inspection->fresh(self::WITH));
+    }
+
+    /**
+     * The checklist items marked "not complying", keyed by their number on the official form. A name the form does
+     * not have is rejected, so a typo can never silently drop a demerit.
+     *
+     * @return array<int, array{item:string, passed:bool, assessment?:?string, measure?:?string}>
+     */
+    private function failedItems(array $checklist): array
+    {
+        $byName = collect(config('sanitary.items'))->mapWithKeys(fn ($label, $no) => [mb_strtolower(trim($label)) => $no]);
+        $failed = [];
+
+        foreach ($checklist as $i => $row) {
+            $no = $byName->get(mb_strtolower(trim($row['item'] ?? '')));
+            if ($no === null) {
+                throw ValidationException::withMessages(["checklist.$i.item" => ['Not an item of the sanitary inspection form.']]);
+            }
+            if (! ($row['passed'] ?? true)) {
+                $failed[$no] = $row;
+            }
+        }
+
+        ksort($failed);
+
+        return $failed;
+    }
+
+    /** Only inspections assigned to this inspector; anything else is a 404. */
+    private function owned(Request $request, int $id): Inspection
+    {
+        return Inspection::with(self::WITH)->where('inspector_id', $request->user()->personnel_id)->findOrFail($id);
+    }
+}

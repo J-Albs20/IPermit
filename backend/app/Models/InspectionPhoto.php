@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class InspectionPhoto extends Model
+{
+    protected $fillable = ['inspection_id', 'path'];
+
+    protected $appends = ['url'];
+
+    /** Built from the request's own host, so a phone reaching the server by IP or adb reverse gets a working link. */
+    public function getUrlAttribute(): string
+    {
+        return url('storage/'.ltrim($this->path, '/'));
+    }
+}

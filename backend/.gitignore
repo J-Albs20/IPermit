@@ -1,0 +1,47 @@
+# Dependencies
+/vendor
+/node_modules
+
+# Environment files
+.env
+.env.backup
+.env.production
+.env.*
+!.env.example
+*.bak
+*.sqlite-journal
+
+# Laravel-specific
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
+
+# Logs
+/storage/logs/*.log
+
+# IDE helper / debugbar (if installed later)
+_ide_helper.php
+_ide_helper_models.php
+.phpstorm.meta.php
+
+# Testing
+.phpunit.result.cache
+/phpunit.xml
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+
+# Homestead / Sail (if ever used)
+Homestead.json
+Homestead.yaml
+docker-compose.override.yml
+
+# Auth/JWT keys, if added later
+/storage/oauth-*.key

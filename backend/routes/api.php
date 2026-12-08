@@ -1,0 +1,96 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\EstablishmentController;
+use App\Http\Controllers\Api\HealthCardController;
+use App\Http\Controllers\Api\InspectionController;
+use App\Http\Controllers\Api\MetaController;
+use App\Http\Controllers\Api\PermitController;
+use App\Http\Controllers\Api\PersonnelController;
+use App\Http\Controllers\Api\PrintController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SanitaryOrderController;
+use App\Http\Controllers\Api\Mobile\MobileAuthController;
+use App\Http\Controllers\Api\Mobile\MobileInspectionController;
+use App\Http\Controllers\Api\Mobile\MobileStaffController;
+use App\Http\Controllers\Api\ScimsController;
+use Illuminate\Support\Facades\Route;
+
+// --- Auth (Sanctum SPA session-based) ---
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+// --- Inspector mobile app (token auth). Inspector accounts only; they can reach nothing else. ---
+Route::post('/mobile/login', [MobileAuthController::class, 'login'])->middleware('throttle:10,1');
+
+Route::middleware(['auth:sanctum', 'role:inspector'])->group(function () {
+    Route::get('/user', [MobileAuthController::class, 'user']);
+    Route::post('/mobile/logout', [MobileAuthController::class, 'logout']);
+
+    Route::prefix('inspector')->group(function () {
+        Route::get('/inspections', [MobileInspectionController::class, 'index']);
+        Route::get('/inspections/{id}', [MobileInspectionController::class, 'show'])->whereNumber('id');
+        Route::post('/inspections/{id}/submit', [MobileInspectionController::class, 'submit'])->whereNumber('id');
+        Route::get('/staff', [MobileStaffController::class, 'index']);
+    });
+});
+
+// --- Office web app (admin and staff only: an inspector's token is refused everywhere below) ---
+Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::get('meta', MetaController::class);
+    Route::get('dashboard', DashboardController::class);
+    Route::get('reports/summary', [ReportController::class, 'summary']);
+
+    // "Select Juridical" (SCIMS)
+    Route::get('scims/juridicals', [ScimsController::class, 'juridicals'])->middleware('throttle:60,1');
+
+    Route::get('scims/individuals', [ScimsController::class, 'individuals'])->middleware('throttle:60,1');
+
+    // Health certificates (with or without an establishment)
+    Route::get('health-cards', [HealthCardController::class, 'index']);
+    Route::post('health-cards', [HealthCardController::class, 'store']);
+    Route::get('health-cards/{health_card}', [HealthCardController::class, 'show']);
+    Route::put('health-cards/{health_card}', [HealthCardController::class, 'update']);
+    Route::post('establishments/{establishment}/employees/{employee}/health-card', [HealthCardController::class, 'issueForEmployee']);
+
+    // Sanitary permits & establishments
+    Route::get('establishments', [EstablishmentController::class, 'index']);
+    Route::get('establishments/{establishment}', [EstablishmentController::class, 'show']);
+    Route::patch('establishments/{establishment}', [EstablishmentController::class, 'update']);
+    Route::post('establishments/{establishment}/logo', [EstablishmentController::class, 'logo']);
+    Route::post('establishments/{establishment}/employees', [EstablishmentController::class, 'storeEmployee']);
+    Route::put('establishments/{establishment}/employees/{employee}', [EstablishmentController::class, 'updateEmployee']);
+    Route::delete('establishments/{establishment}/employees/{employee}', [EstablishmentController::class, 'destroyEmployee']);
+    Route::post('establishments/{establishment}/employees-sync', [EstablishmentController::class, 'syncEmployees'])->middleware('throttle:20,1');
+
+    Route::post('permits', [PermitController::class, 'store']);
+    Route::put('permits/{permit}', [PermitController::class, 'update']);
+
+    // Printing (single or batch)
+    Route::post('print/permits', [PrintController::class, 'permits']);
+    Route::post('print/health-cards', [PrintController::class, 'healthCards']);
+
+    // Inspections and sanitary orders
+    Route::post('inspections/schedule', [InspectionController::class, 'schedule']);
+    Route::put('inspections/{inspection}/schedule', [InspectionController::class, 'reschedule']);
+    Route::delete('inspections/{inspection}/schedule', [InspectionController::class, 'cancelSchedule']);
+    Route::apiResource('inspections', InspectionController::class)->except(['destroy']);
+    Route::apiResource('sanitary-orders', SanitaryOrderController::class)->except(['destroy']);
+
+    // Staff roster used by the dropdowns
+    Route::get('personnel', [PersonnelController::class, 'index']);
+
+    // Admin only: deleting records and managing the roster
+    Route::middleware('role:admin')->group(function () {
+        Route::delete('permits/{permit}', [PermitController::class, 'destroy']);
+        Route::delete('health-cards/{health_card}', [HealthCardController::class, 'destroy']);
+        Route::delete('inspections/{inspection}', [InspectionController::class, 'destroy']);
+        Route::delete('sanitary-orders/{sanitary_order}', [SanitaryOrderController::class, 'destroy']);
+        Route::post('personnel', [PersonnelController::class, 'store']);
+        Route::put('personnel/{personnel}', [PersonnelController::class, 'update']);
+        Route::delete('personnel/{personnel}', [PersonnelController::class, 'destroy']);
+    });
+});
