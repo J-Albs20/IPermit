@@ -1,0 +1,74 @@
+# One command starts the whole app:   docker compose up
+#   API  -> http://localhost:8000      App -> http://localhost:5173
+# The first start installs the packages, so it takes a few minutes. Later starts take seconds.
+# Your code stays in your folders (bind mounts), so edits show up straight away.
+
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: secret
+      MYSQL_DATABASE: ipermit
+    volumes:
+      - db_data:/var/lib/mysql        # your data survives `docker compose down`
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    ports:
+      - "8080:80"                    # open http://localhost:8080 to browse the Docker database
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: secret
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: docker   # Laravel then reads backend/.env.docker (MySQL in the db container) and ignores your .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - backend_vendor:/app/vendor   # PHP packages live in Docker, not on your disk
+    command: >
+      sh -c "
+      composer install --no-interaction --prefer-dist;
+      php artisan config:clear;
+      grep -q '^APP_KEY=.' .env.docker || php artisan key:generate --force;
+      php artisan migrate --force;
+      php artisan storage:link || true;
+      php artisan serve --host=0.0.0.0 --port=8000"
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    ports:
+      - "5173:5173"
+    environment:
+      CHOKIDAR_USEPOLLING: "true"    # file watching works on Windows and Mac folders
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    command: >
+      sh -c "
+      [ -f .env ] || cp .env.example .env;
+      npm install;
+      npm run dev -- --host 0.0.0.0"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
+  backend_vendor:
+  frontend_node_modules:
