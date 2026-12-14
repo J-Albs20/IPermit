@@ -4,10 +4,11 @@ import { ArrowLeft, Pencil, Printer, Trash2 } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClickRow, Confirm, Empty, Spinner, StatusBadge, StatusDot, Td, Th, useToast } from '../components/ui';
+import { Button, Card, ClickRow, Confirm, Empty, StatusBadge, StatusDot, Td, Th, useToast } from '../components/ui';
 import { buildDocument, healthCardPreview } from '../lib/print';
 import { printHealthCards } from '../lib/printActions';
 import { fmtDate } from '../lib/format';
+import { DetailSkeleton } from '../components/Skeletons';
 
 const TABS = ['Certificate', 'History'];
 
@@ -45,7 +46,7 @@ export default function HealthCardDetails() {
 
   const preview = useMemo(() => (doc && meta ? buildDocument('Health certificate', healthCardPreview(doc, meta.office)) : ''), [doc, meta]);
 
-  if (!doc || !meta) return <Spinner />;
+  if (!doc || !meta) return <DetailSkeleton />;
   const p = doc.person;
 
   return (

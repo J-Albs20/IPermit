@@ -24,19 +24,19 @@ class PrintController extends Controller
             'establishment_ids' => ['nullable', 'array', 'max:500'],
             'establishment_ids.*' => ['integer'],
             'permit_ids' => ['nullable', 'array', 'max:500'],
-            'permit_ids.*' => ['integer'],
+            'permit_ids.*' => ['string', 'max:15'],
             'year' => ['nullable', 'integer'],
         ]);
 
         $permits = collect();
         if (! empty($data['permit_ids'])) {
-            $permits = Permit::with(['establishment', 'inspector', 'physician'])->whereIn('id', $data['permit_ids'])->get();
+            $permits = Permit::with(['business', 'inspector', 'physician'])->whereIn('permit_id', $data['permit_ids'])->get();
         } elseif (! empty($data['establishment_ids'])) {
-            $permits = Permit::with(['establishment', 'inspector', 'physician'])
-                ->whereIn('establishment_id', $data['establishment_ids'])
-                ->when($data['year'] ?? null, fn ($q, $y) => $q->whereYear('issued_at', $y))
-                ->orderByDesc('issued_at')->orderByDesc('id')
-                ->get()->unique('establishment_id')->values();
+            $permits = Permit::with(['business', 'inspector', 'physician'])
+                ->whereIn('establishment', Establishment::whereIn('id', $data['establishment_ids'])->select('entity_no'))
+                ->when($data['year'] ?? null, fn ($q, $y) => $q->whereYear('created_at', $y))
+                ->orderByDesc('created_at')->orderByDesc('permit_id')
+                ->get()->unique('establishment')->values();
         }
 
         return response()->json(['data' => $permits->values()]);
@@ -50,14 +50,14 @@ class PrintController extends Controller
             'employee_ids' => ['nullable', 'array', 'max:2000'],
             'employee_ids.*' => ['integer'],
             'card_ids' => ['nullable', 'array', 'max:2000'],
-            'card_ids.*' => ['integer'],
+            'card_ids.*' => ['string', 'max:15'],
         ]);
 
         $cards = collect();
 
         // Existing certificates, printed as they are.
         if (! empty($data['card_ids'])) {
-            $cards = HealthCard::query()->whereIn('id', $data['card_ids'])->orderBy('full_name')->get();
+            $cards = HealthCard::query()->whereIn('healthcard_id', $data['card_ids'])->orderBy('full_name')->get();
         }
 
         // Employees: their certificate for this year is made first if they have none.

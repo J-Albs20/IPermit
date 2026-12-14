@@ -12,6 +12,8 @@ class InspectionItem extends Model
 
     protected $appends = ['item_label'];
 
+    protected $casts = ['inspection_id' => 'string'];
+
     public function getItemLabelAttribute(): ?string
     {
         return config('sanitary.items')[$this->item_no] ?? null;

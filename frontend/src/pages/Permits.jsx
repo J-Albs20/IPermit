@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Printer, Search } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClassBadge, ClickRow, Empty, Input, Menu, PageHeader, Pagination, RowMenu, Select, Spinner, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
+import { Button, Card, ClassBadge, ClickRow, Empty, Input, Menu, PageHeader, Pagination, RowMenu, Select, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { printHealthCards, printPermits } from '../lib/printActions';
+import { TableSkeleton } from '../components/Skeletons';
 
 export default function Permits() {
   const { meta } = useMeta();
@@ -79,7 +80,7 @@ export default function Permits() {
             <button className="text-muted underline" onClick={() => setSel(new Set())}>Clear</button>
           </div>
         )}
-        {loading ? <Spinner /> : rows.length === 0 ? <Empty>No sanitary permits match.</Empty> : (
+        {loading ? <TableSkeleton cols={7} rows={8} lead trail /> : rows.length === 0 ? <Empty>No sanitary permits match.</Empty> : (
           <>
             <div className="flex justify-end border-b border-line px-4 py-2"><StatusLegend /></div>
             <table>

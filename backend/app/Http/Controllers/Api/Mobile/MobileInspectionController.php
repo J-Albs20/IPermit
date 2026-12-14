@@ -8,36 +8,39 @@ use App\Models\Inspection;
 use App\Services\InspectionScorer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /** The inspections the office assigned to the signed-in inspector, and sending the finished one back. */
 class MobileInspectionController extends Controller
 {
-    private const WITH = ['establishment.latestPermit', 'aides', 'items', 'photos'];
+    private const WITH = ['establishment.latestPermit', 'items', 'photos'];
 
     /** GET /api/inspector/inspections?status=pending|completed */
     public function index(Request $request)
     {
         $rows = Inspection::with(self::WITH)
-            ->where('inspector_id', $request->user()->personnel_id)
+            ->byInspector($request->user()->personnel_id)
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
-            ->orderBy('inspected_on', $request->query('status') === 'completed' ? 'desc' : 'asc')
-            ->orderBy('id')
+            ->orderBy('date_inspection', $request->query('status') === 'completed' ? 'desc' : 'asc')
+            ->orderBy('inspection_id')
             ->get();
 
         return MobileInspectionResource::collection($rows);
     }
 
     /** GET /api/inspector/inspections/{id} */
-    public function show(Request $request, int $id)
+    public function show(Request $request, string $id)
     {
         return new MobileInspectionResource($this->owned($request, $id));
     }
 
     /** POST /api/inspector/inspections/{id}/submit  (multipart/form-data) */
-    public function submit(Request $request, int $id)
+    public function submit(Request $request, string $id)
     {
+        Log::info('mobile submit received', ['inspection' => $id, 'user' => $request->user()?->id, 'fields' => array_keys($request->all())]);
+
         $inspection = $this->owned($request, $id);
 
         if ($inspection->status === Inspection::COMPLETED) {
@@ -78,22 +81,26 @@ class MobileInspectionController extends Controller
             $inspection->fill([
                 'status' => Inspection::COMPLETED,
                 'inspected_on' => $date,
-                'expires_on' => $date->copy()->endOfYear(),
                 'personnel_count' => $d['personnel_count'] ?? $inspection->personnel_count,
                 'certificate_count' => $d['health_certificates'] ?? $inspection->certificate_count,
                 'violations' => $d['remarks'] ?? null,
+                // The office form keeps an overall assessment and measurement too; build them from the failed items.
+                'assessment' => $food ? $this->summary($failed, 'assessment') : null,
+                'measurement' => $food ? $this->summary($failed, 'measure') : null,
+                'demerit' => $food ? Inspection::demeritCode(array_keys($failed)) : null,
                 'received_by' => $d['received_by'] ?? null,
                 'latitude' => $d['latitude'] ?? null,
                 'longitude' => $d['longitude'] ?? null,
                 'submitted_at' => now(),
                 'submitted_via' => 'mobile',
+                // The schema logs who made the record (an entity no). Keep the office's value if there is one.
+                'created_by' => $inspection->created_by ?: $inspection->inspector_name,
             ] + ($food
                 ? InspectionScorer::score(count($failed))     // scores are worked out here, never trusted from the phone
                 : ['demerit_total' => 0, 'rating' => null, 'standard' => null]));
+            $inspection->setAideIds($d['team'] ?? []);
             $inspection->save();
-
-            $inspection->aides()->sync($d['team'] ?? []);
-            $inspection->syncAideNumbers();
+            Log::info('mobile submit saved', ['inspection' => $inspection->inspection_id, 'demerit' => $inspection->demerit, 'aides' => $inspection->sanitary_aides, 'submitted_at' => (string) $inspection->submitted_at]);
 
             $inspection->items()->delete();
             foreach ($failed as $no => $row) {
@@ -113,6 +120,22 @@ class MobileInspectionController extends Controller
         });
 
         return new MobileInspectionResource($inspection->fresh(self::WITH));
+    }
+
+    /** One line per failed item ("Kitchen: ...") for the overall assessment / measurement columns; null when empty. */
+    private function summary(array $failed, string $key): ?string
+    {
+        $items = config('sanitary.items');
+        $lines = [];
+
+        foreach ($failed as $no => $row) {
+            $text = trim((string) ($row[$key] ?? ''));
+            if ($text !== '') {
+                $lines[] = ($items[$no] ?? "Item $no").': '.$text;
+            }
+        }
+
+        return $lines ? mb_substr(implode("\n", $lines), 0, 5000) : null;
     }
 
     /**
@@ -142,8 +165,8 @@ class MobileInspectionController extends Controller
     }
 
     /** Only inspections assigned to this inspector; anything else is a 404. */
-    private function owned(Request $request, int $id): Inspection
+    private function owned(Request $request, string $id): Inspection
     {
-        return Inspection::with(self::WITH)->where('inspector_id', $request->user()->personnel_id)->findOrFail($id);
+        return Inspection::with(self::WITH)->byInspector($request->user()->personnel_id)->findOrFail($id);
     }
 }

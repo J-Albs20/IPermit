@@ -104,12 +104,6 @@ export function Stat({ label, value, sub, color }) {
   );
 }
 
-export const Spinner = ({ label = 'Loading…' }) => (
-  <div className="flex items-center gap-2 p-8 text-[14px] text-muted">
-    <Loader2 size={16} className="animate-spin" /> {label}
-  </div>
-);
-
 export const Empty = ({ children }) => <div className="px-4 py-10 text-center text-[14px] text-muted">{children}</div>;
 
 /* ------------------------------ Badges ------------------------------ */

@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClickRow, Empty, Input, PageHeader, Pagination, RowMenu, Spinner, Td, Th, useToast } from '../components/ui';
+import { Button, Card, ClickRow, Empty, Input, PageHeader, Pagination, RowMenu, Td, Th, useToast } from '../components/ui';
 import { fmtDate, ordinal } from '../lib/format';
 import { printOrder } from '../lib/printActions';
+import { TableSkeleton } from '../components/Skeletons';
 
 export default function SanitaryOrders() {
   const { meta } = useMeta();
@@ -30,7 +31,7 @@ export default function SanitaryOrders() {
       <PageHeader title="Sanitary orders" subtitle="Orders issued after an inspection (1st, 2nd and 3rd orders)." actions={<Button icon={Plus} onClick={() => navigate('/orders/new')}>New sanitary order</Button>} />
       <Card bodyClass="p-0">
         <div className="border-b border-line p-3"><div className="relative max-w-sm"><Search size={15} className="absolute left-3 top-3 text-muted" /><Input className="pl-9" placeholder="Search business or owner" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" /></div></div>
-        {loading ? <Spinner /> : rows.length === 0 ? <Empty>No sanitary orders yet.</Empty> : (
+        {loading ? <TableSkeleton cols={5} rows={8} trail /> : rows.length === 0 ? <Empty>No sanitary orders yet.</Empty> : (
           <table>
             <thead><tr>
               <Th className="w-24">Order</Th><Th>Establishment</Th>

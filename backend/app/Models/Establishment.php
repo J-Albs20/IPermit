@@ -9,6 +9,22 @@ class Establishment extends Model
 {
     public const CLASSIFICATIONS = ['food', 'non_food'];
 
+    private static ?array $map = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => self::$map = null);
+        static::deleted(fn () => self::$map = null);
+    }
+
+    /** The id of the establishment with this entity no (documents store the entity no). */
+    public static function idOf(?string $entityNo): ?int
+    {
+        self::$map ??= static::query()->pluck('id', 'entity_no')->all();
+
+        return $entityNo ? (self::$map[$entityNo] ?? null) : null;
+    }
+
     protected $fillable = [
         'entity_no', 'etracs_id', 'business_name', 'owner_name', 'nature_of_business', 'classification',
         'street', 'barangay', 'city', 'province', 'latitude', 'longitude', 'logo_path',
@@ -74,23 +90,25 @@ class Establishment extends Model
 
     public function permits()
     {
-        return $this->hasMany(Permit::class)->orderByDesc('issued_at')->orderByDesc('id');
+        return $this->hasMany(Permit::class, 'establishment', 'entity_no')->orderByDesc('created_at')->orderByDesc('permit_id');
     }
 
     /** The newest permit: this is the one the permit list and the map show. */
     public function latestPermit()
     {
-        return $this->hasOne(Permit::class)->ofMany(['issued_at' => 'max', 'id' => 'max']);
+        return $this->hasOne(Permit::class, 'establishment', 'entity_no')->ofMany(['created_at' => 'max', 'permit_id' => 'max']);
     }
 
+    /** Health certificates issued under this establishment's permits. */
     public function healthCards()
     {
-        return $this->hasMany(HealthCard::class);
+        return $this->hasManyThrough(HealthCard::class, Permit::class, 'establishment', 'permit_id', 'entity_no', 'permit_id');
     }
 
     public function inspections()
     {
-        return $this->hasMany(Inspection::class)->orderByDesc('inspected_on')->orderByDesc('id');
+        return $this->hasManyThrough(Inspection::class, Permit::class, 'establishment', 'permit_id', 'entity_no', 'permit_id')
+            ->orderByDesc('sanitary_inspection.date_inspection')->orderByDesc('sanitary_inspection.inspection_id');
     }
 
     public function sanitaryOrders()

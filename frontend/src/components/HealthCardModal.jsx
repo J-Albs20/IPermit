@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Pencil, Printer } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Button, Modal, Spinner, StatusBadge, useToast } from './ui';
+import { Button, Modal, StatusBadge, useToast } from './ui';
 import { buildDocument, healthCardPreview } from '../lib/print';
 import { printHealthCards } from '../lib/printActions';
 import { fmtDate } from '../lib/format';
+import { ModalSkeleton } from './Skeletons';
 
 const Row = ({ label, children }) => (
   <div className="grid grid-cols-[8.5rem_1fr] gap-3 border-t border-line py-2 first:border-t-0">
@@ -53,7 +54,7 @@ export default function HealthCardModal({ cardId, employee, establishmentId, onC
         {doc && <Button variant="secondary" icon={Pencil} onClick={() => navigate(`/health-cards/${doc.card.id}/edit`)}>Edit details</Button>}
         {doc && <Button icon={Printer} onClick={() => printHealthCards(toast, meta, { cardIds: [doc.card.id] })}>Print</Button>}
       </>}>
-      {loading || !meta ? <Spinner /> : !doc ? (
+      {loading || !meta ? <ModalSkeleton /> : !doc ? (
         <div>
           <dl className="mb-4">
             <Row label="Name">{employee?.full_name}</Row><Row label="Entity no.">{employee?.entity_no}</Row><Row label="Occupation">{employee?.occupation}</Row>

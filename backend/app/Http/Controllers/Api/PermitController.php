@@ -28,7 +28,7 @@ class PermitController extends Controller
             'application_type' => ['required', Rule::in(Permit::APPLICATION_TYPES)],
             'establishment_id' => [$renewal ? 'required' : 'nullable', 'exists:establishments,id'],
 
-            'entity_no' => [$renewal ? 'nullable' : 'required', 'string', 'max:50'],
+            'entity_no' => [$renewal ? 'nullable' : 'required', 'string', 'max:15'],
             'etracs_id' => ['nullable', 'string', 'max:100'],
             'business_name' => [$renewal ? 'nullable' : 'required', 'string', 'max:200'],
             'owner_name' => ['nullable', 'string', 'max:200'],
@@ -42,7 +42,7 @@ class PermitController extends Controller
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
 
             'employees' => ['nullable', 'array', 'max:500'],
-            'employees.*.entity_no' => ['required', 'string', 'max:50'],
+            'employees.*.entity_no' => ['required', 'string', 'max:15'],
             'employees.*.full_name' => ['required', 'string', 'max:150'],
             'employees.*.occupation' => ['nullable', 'string', 'max:100'],
             'employees.*.employment_status' => ['nullable', 'string', 'max:50'],
@@ -66,7 +66,7 @@ class PermitController extends Controller
             $today = now()->startOfDay();
             $year = $today->year;
 
-            if ($est->permits()->whereYear('issued_at', $year)->exists()) {
+            if ($est->permits()->whereYear('created_at', $year)->exists()) {
                 abort(422, "{$est->business_name} already has a sanitary permit for {$year}.");
             }
 
@@ -75,7 +75,7 @@ class PermitController extends Controller
             }
 
             $permit = $est->permits()->create([
-                'permit_no' => DocumentNumber::permit($year),
+                'permit_id' => DocumentNumber::permit($year),
                 'application_type' => $data['application_type'],
                 'type_establishment' => $est->typeLabel(),
                 'status' => $data['application_type'],
@@ -90,7 +90,7 @@ class PermitController extends Controller
             return $permit;
         });
 
-        return response()->json($permit->load('receipts', 'establishment', 'inspector', 'physician'), 201);
+        return response()->json($permit->load('receipts', 'business', 'inspector', 'physician'), 201);
     }
 
     /** Fix the receipt or the signatories of an issued permit. */
@@ -109,7 +109,7 @@ class PermitController extends Controller
         $permit->update(['inspector_id' => $data['inspector_id'], 'physician_id' => $data['physician_id']]);
         $this->saveReceipts($permit, $data);
 
-        return response()->json($permit->load('receipts', 'establishment', 'inspector', 'physician'));
+        return response()->json($permit->load('receipts', 'business', 'inspector', 'physician'));
     }
 
     public function destroy(Permit $permit)
@@ -122,8 +122,8 @@ class PermitController extends Controller
     /** The official receipt (required) and the cedula (optional) of a permit, kept in receipt_info. */
     private function saveReceipts(Permit $permit, array $data): void
     {
-        ReceiptInfo::record($permit->permit_no, ReceiptInfo::OFFICIAL, $data['or_no'], $data['or_date'], $data['or_amount']);
-        ReceiptInfo::record($permit->permit_no, ReceiptInfo::CEDULA, $data['cedula_no'] ?? null, $data['cedula_date'] ?? null, $data['cedula_amount'] ?? 0);
+        ReceiptInfo::record($permit->permit_id, ReceiptInfo::OFFICIAL, $data['or_no'], $data['or_date'], $data['or_amount']);
+        ReceiptInfo::record($permit->permit_id, ReceiptInfo::CEDULA, $data['cedula_no'] ?? null, $data['cedula_date'] ?? null, $data['cedula_amount'] ?? 0);
     }
 
     private function upsertEstablishment(array $d): Establishment

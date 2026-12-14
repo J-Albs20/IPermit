@@ -118,16 +118,15 @@ class DatabaseSeeder extends Seeder
         // ---- Health certificates: about 60% of this year's employees, plus some people with no establishment ----
         $nationalities = ['Filipino', 'Filipino', 'Filipino', 'Chinese'];
         foreach (Employee::with('establishment.permits')->get() as $emp) {
-            $p = $emp->establishment->permits->first(fn ($p) => $p->issued_at->year === $year);
+            $p = $emp->establishment->permits->first(fn ($p) => $p->created_at->year === $year);
             if ($p && mt_rand(1, 10) <= 6) {
                 HealthCard::create([
-                    'hc_no' => DocumentNumber::healthCard($year), 'establishment_id' => $emp->establishment_id,
-                    'employee_id' => $emp->id, 'year' => $year,
+                    'hc_no' => DocumentNumber::healthCard($year), 'created_by' => 'CHOSTF0001',
                     'issued_at' => $p->issued_at, 'expires_at' => $p->expires_at,
                     'entity_no' => $emp->entity_no, 'full_name' => $emp->full_name, 'occupation' => $emp->occupation,
                     'age' => mt_rand(18, 58), 'sex' => mt_rand(0, 1) ? 'Male' : 'Female', 'nationality' => $nationalities[mt_rand(0, 3)],
                     'work_address' => array_filter(['street' => $emp->establishment->street, 'barangay' => $emp->establishment->barangay, 'city' => $emp->establishment->city, 'province' => $emp->establishment->province]) ?: null,
-                    'permit_id' => $p->id,
+                    'permit_id' => $p->permit_id,
                     'inspector_id' => $p->inspector_id, 'physician_id' => $p->physician_id,
                 ]);
             }
@@ -139,7 +138,7 @@ class DatabaseSeeder extends Seeder
                 $issued = $today->copy()->subDays(mt_rand(1, 20));
             }
             HealthCard::create([
-                'hc_no' => DocumentNumber::healthCard($year), 'year' => $year,
+                'hc_no' => DocumentNumber::healthCard($year), 'created_by' => 'CHOSTF0001',
                 'issued_at' => $issued, 'expires_at' => $issued->copy()->endOfYear(),
                 'entity_no' => 'IND'.str_pad((string) (90000 + $i), 7, '0', STR_PAD_LEFT), 'full_name' => $name, 'occupation' => $job,
                 'age' => mt_rand(20, 60), 'sex' => $i % 2 ? 'Male' : 'Female', 'nationality' => 'Filipino',
@@ -150,7 +149,7 @@ class DatabaseSeeder extends Seeder
 
         // ---- Inspections this year (food ones carry the checklist) ----
         foreach (Establishment::with('permits')->get() as $n => $est) {
-            if (! $est->permits->contains(fn ($p) => $p->issued_at->year === $year) || $n % 3 === 2) {
+            if (! $est->permits->contains(fn ($p) => $p->created_at->year === $year) || $n % 3 === 2) {
                 continue;
             }
             $date = Carbon::create($year, mt_rand(1, min(11, $today->month)), mt_rand(2, 26));
@@ -162,15 +161,16 @@ class DatabaseSeeder extends Seeder
             $score = $isFood ? InspectionScorer::score($failed->count()) : ['demerit_total' => 0, 'rating' => null, 'standard' => null];
 
             $insp = Inspection::create([
-                'establishment_id' => $est->id,
+                'establishment_id' => $est->id, 'created_by' => 'CHOSTF0001',
                 'inspector_id' => $inspectors->random()->id,
                 'inspected_on' => $date,
                 'personnel_count' => $est->employees()->count(),
-                'certificate_count' => HealthCard::where('establishment_id', $est->id)->where('year', $year)->count(),
-                'expires_on' => $date->copy()->endOfYear(),
+                'certificate_count' => HealthCard::ofEstablishment($est->id)->ofYear($year)->count(),
                 'violations' => $failed->isEmpty() ? null : 'See checklist.',
+                'demerit' => $isFood ? Inspection::demeritCode($failed) : null,
             ] + $score);
-            $insp->aides()->sync($aides->random(mt_rand(1, 3))->pluck('id'));
+            $insp->setAideIds($aides->random(mt_rand(1, 3))->pluck('id')->all());
+            $insp->save();
             foreach ($failed as $no) {
                 $insp->items()->create([
                     'item_no' => $no,
@@ -182,7 +182,7 @@ class DatabaseSeeder extends Seeder
             // A few poor results get a sanitary order.
             if ($isFood && $failed->count() >= 8) {
                 $order = SanitaryOrder::create([
-                    'establishment_id' => $est->id, 'inspection_id' => $insp->id, 'sequence' => 1,
+                    'establishment_id' => $est->id, 'inspection_id' => $insp->inspection_id, 'sequence' => 1,
                     'inspected_on' => $date, 'processed_on' => $date->copy()->addDay(),
                     'violations_noted' => $failed->map(fn ($no) => $no.'. '.config('sanitary.items')[$no])->implode("\n"),
                     'order_text' => "You are given 15 days to comply with the recommendations noted.\nFailure of compliance will be subject to legal action.",
@@ -196,14 +196,14 @@ class DatabaseSeeder extends Seeder
         foreach ([[$inspectors[0], 'inspector1@example.com'], [$inspectors[1], 'inspector2@example.com']] as [$person, $email]) {
             User::create(['name' => $person->full_name, 'email' => $email, 'password' => 'password', 'role' => 'inspector', 'personnel_id' => $person->id]);
         }
-        $due = Establishment::whereHas('permits', fn ($q) => $q->whereYear('issued_at', $year))->withCount('employees')->inRandomOrder()->take(10)->get();
+        $due = Establishment::whereHas('permits', fn ($q) => $q->whereYear('created_at', $year))->withCount('employees')->inRandomOrder()->take(10)->get();
         foreach ($due as $i => $est) {
             $day = $today->copy()->addDays([-2, -1, 0, 1, 1, 2, 3, 4, 6, 8][$i]);
             Inspection::create([
                 'establishment_id' => $est->id, 'inspector_id' => $inspectors[$i % 2]->id,
                 'status' => Inspection::PENDING, 'scheduled_for' => $day, 'inspected_on' => $day,
                 'personnel_count' => $est->employees_count,
-                'certificate_count' => HealthCard::where('establishment_id', $est->id)->where('year', $year)->count(),
+                'certificate_count' => HealthCard::ofEstablishment($est->id)->ofYear($year)->count(),
             ]);
         }
     }
@@ -215,13 +215,14 @@ class DatabaseSeeder extends Seeder
             'establishment_id' => $est->id,
             'application_type' => $type,
             'type_establishment' => $est->typeLabel(),
+            'created_by' => 'CHOSTF0001',
             'status' => $issued->copy()->endOfYear()->isPast() ? 'EXPIRED' : strtoupper($type),
             'issued_at' => $issued->toDateString(),
             'expires_at' => $issued->copy()->endOfYear()->toDateString(),
             'inspector_id' => $inspector->id,
             'physician_id' => $physician->id,
         ]);
-        ReceiptInfo::record($permit->permit_no, ReceiptInfo::CEDULA, (string) mt_rand(1000000, 9999999), $issued->toDateString(), 0);
-        ReceiptInfo::record($permit->permit_no, ReceiptInfo::OFFICIAL, (string) mt_rand(1000000, 9999999), $issued->toDateString(), $est->classification === 'food' ? 500 : 300);
+        ReceiptInfo::record($permit->permit_id, ReceiptInfo::CEDULA, (string) mt_rand(1000000, 9999999), $issued->toDateString(), 0);
+        ReceiptInfo::record($permit->permit_id, ReceiptInfo::OFFICIAL, (string) mt_rand(1000000, 9999999), $issued->toDateString(), $est->classification === 'food' ? 500 : 300);
     }
 }

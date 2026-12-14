@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, Plus, Printer, Search } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClassBadge, ClickRow, Empty, Input, PageHeader, Pagination, RowMenu, Select, Spinner, StandardBadge, Td, Th, useToast } from '../components/ui';
+import { Button, Card, ClassBadge, ClickRow, Empty, Input, PageHeader, Pagination, RowMenu, Select, StandardBadge, Td, Th, useToast } from '../components/ui';
 import InspectionModal from '../components/InspectionModal';
 import ScheduleModal from '../components/ScheduleModal';
 import { fmtDate } from '../lib/format';
 import { printInspectionForm, printInspectionLog } from '../lib/printActions';
+import { TableSkeleton } from '../components/Skeletons';
 
 export default function Inspections() {
   const { meta } = useMeta();
@@ -50,7 +51,7 @@ export default function Inspections() {
           <Select value={f.status} onChange={set('status')} aria-label="Progress"><option value="">Scheduled and done</option><option value="pending">Scheduled</option><option value="completed">Done</option></Select>
           <Select value={f.standard} onChange={set('standard')} aria-label="Standard"><option value="">Any rating</option>{meta?.standards.map((s) => <option key={s.label}>{s.label}</option>)}<option>{meta?.below_standard}</option></Select>
         </div>
-        {loading ? <Spinner /> : rows.length === 0 ? <Empty>No inspections found.</Empty> : (
+        {loading ? <TableSkeleton cols={6} rows={8} trail /> : rows.length === 0 ? <Empty>No inspections found.</Empty> : (
           <table>
             <thead><tr>
               <Th className="w-[118px] hidden sm:table-cell">Date</Th>

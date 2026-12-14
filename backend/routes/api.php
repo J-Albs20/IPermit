@@ -29,8 +29,8 @@ Route::middleware(['auth:sanctum', 'role:inspector'])->group(function () {
 
     Route::prefix('inspector')->group(function () {
         Route::get('/inspections', [MobileInspectionController::class, 'index']);
-        Route::get('/inspections/{id}', [MobileInspectionController::class, 'show'])->whereNumber('id');
-        Route::post('/inspections/{id}/submit', [MobileInspectionController::class, 'submit'])->whereNumber('id');
+        Route::get('/inspections/{id}', [MobileInspectionController::class, 'show'])->where('id', 'IS-[0-9]{4}-[0-9]{6}');
+        Route::post('/inspections/{id}/submit', [MobileInspectionController::class, 'submit'])->where('id', 'IS-[0-9]{4}-[0-9]{6}');
         Route::get('/staff', [MobileStaffController::class, 'index']);
     });
 });
@@ -42,6 +42,7 @@ Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
 
     Route::get('meta', MetaController::class);
     Route::get('dashboard', DashboardController::class);
+    Route::get('reports/logbook', [ReportController::class, 'logbook']);
     Route::get('reports/summary', [ReportController::class, 'summary']);
 
     // "Select Juridical" (SCIMS)

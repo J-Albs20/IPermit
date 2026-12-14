@@ -3,73 +3,130 @@ import { Printer } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClassBadge, ClickRow, Menu, PageHeader, Select, Spinner, Stat, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
-import { fmtDate } from '../lib/format';
-import { printHealthCards, printPermits, printSummary } from '../lib/printActions';
+import { Button, Card, ClickRow, Input, Menu, Modal, PageHeader, Select, Stat, StatusBadge, Td, Th, useToast } from '../components/ui';
+import { CLASSIFICATION_LABEL, fmtDate, fmtLongDate, money, today } from '../lib/format';
+import { printHealthCards, printLogbook, printPermitsByIds } from '../lib/printActions';
+import { StatSkeleton, TableSkeleton } from '../components/Skeletons';
+
+const TYPE_LABEL = { permit: 'Sanitary permit', health_card: 'Health card' };
 
 export default function Reports() {
   const { meta } = useMeta();
   const toast = useToast();
-  const navigate = useNavigate();
-  const [f, setF] = useState({ year: String(new Date().getFullYear()), classification: '', barangay: '' });
+  const [f, setF] = useState({ period: 'day', date: today(), month: today().slice(0, 7), barangay: '', type: '' });
   const [r, setR] = useState(null);
-  const [sel, setSel] = useState(new Set());
+  const [open, setOpen] = useState(null);
 
   useEffect(() => {
-    setR(null); setSel(new Set());
-    api.get('/reports/summary', { params: Object.fromEntries(Object.entries(f).filter(([, v]) => v)) }).then((x) => setR(x.data)).catch((e) => toast(errorMessage(e), 'error'));
+    let stale = false; // a slower, older request must not overwrite a newer one
+    setR(null);
+    api.get('/reports/logbook', { params: Object.fromEntries(Object.entries(f).filter(([, v]) => v)) })
+      .then((x) => !stale && setR(x.data))
+      .catch((e) => !stale && toast(errorMessage(e), 'error'));
+    return () => { stale = true; };
   }, [f, toast]);
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const label = [`Year ${f.year}`, f.classification ? (f.classification === 'food' ? 'Food' : 'Non-food') : 'Food and non-food', f.barangay || 'All barangays'].join(', ');
-  const ids = sel.size ? [...sel] : r?.rows.map((x) => x.establishment_id) || [];
-  const all = r && r.rows.length > 0 && sel.size === r.rows.length;
-  const toggle = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  // Changing the day or month goes back to all barangays: the list of barangays differs per period.
+  const setPeriod = (k) => (e) => e.target.value && setF((x) => ({ ...x, [k]: e.target.value, barangay: '' }));
+
+  const periodLabel = f.period === 'day'
+    ? fmtLongDate(f.date)
+    : new Date(`${f.month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const rows = r?.rows || [];
+  const permitIds = rows.filter((x) => x.type === 'permit').map((x) => x.number);
+  const cardIds = rows.filter((x) => x.type === 'health_card').map((x) => x.number);
 
   return (
     <>
-      <PageHeader title="Summary reports" subtitle="Sanitary permits and health cards for the year. Select rows to batch print; with none selected, everything listed is printed."
+      <PageHeader title="Logbook" subtitle="Every sanitary permit and health card recorded, by day or by month, per barangay. Click an entry to see its details."
         actions={<>
-          <Button variant="secondary" icon={Printer} disabled={!r} onClick={() => printSummary(toast, meta, r, label)}>Print summary</Button>
-          <Menu label={`Batch print (${ids.length})`} icon={Printer} size="md" disabled={!ids.length} items={[
-            { label: 'Sanitary permits', onClick: () => printPermits(toast, meta, ids, f.year) },
-            { label: 'Health cards', onClick: () => printHealthCards(toast, meta, { establishmentIds: ids }) }]} /></>} />
-      <Card className="mb-4"><div className="grid gap-2 sm:grid-cols-3">
-        <Select value={f.year} onChange={set('year')} aria-label="Year">{meta?.years.map((y) => <option key={y} value={y}>{y}</option>)}</Select>
-        <Select value={f.classification} onChange={set('classification')} aria-label="Type"><option value="">Food and non-food</option><option value="food">Food</option><option value="non_food">Non-food</option></Select>
-        <Select value={f.barangay} onChange={set('barangay')} aria-label="Barangay"><option value="">All barangays</option>{meta?.barangays.map((b) => <option key={b}>{b}</option>)}</Select>
+          <Button icon={Printer} disabled={!rows.length || !meta} onClick={() => printLogbook(toast, meta, rows, periodLabel)}>Print logbook</Button>
+          <Menu label="Print documents" icon={Printer} size="md" disabled={!rows.length || !meta} items={[
+            { label: `Sanitary permits (${permitIds.length})`, disabled: !permitIds.length, onClick: () => printPermitsByIds(toast, meta, permitIds) },
+            { label: `Health cards (${cardIds.length})`, disabled: !cardIds.length, onClick: () => printHealthCards(toast, meta, { cardIds }) }]} />
+        </>} />
+
+      <Card className="mb-4"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <Select value={f.period} onChange={setPeriod('period')} aria-label="Period"><option value="day">By day</option><option value="month">By month</option></Select>
+        {f.period === 'day'
+          ? <Input type="date" value={f.date} onChange={setPeriod('date')} aria-label="Date" />
+          : <Input type="month" value={f.month} onChange={setPeriod('month')} aria-label="Month" />}
+        <Select value={f.barangay} onChange={set('barangay')} aria-label="Barangay">
+          <option value="">All barangays</option>
+          {(r?.barangays || (f.barangay ? [f.barangay] : [])).map((b) => <option key={b}>{b}</option>)}
+        </Select>
+        <Select value={f.type} onChange={set('type')} aria-label="Document"><option value="">Permits and health cards</option><option value="permit">Sanitary permits</option><option value="health_card">Health cards</option></Select>
       </div></Card>
-      {!r ? <Spinner /> : (
+
+      {!r ? (
         <>
-          <div className="mb-8 grid grid-cols-2 gap-5 md:grid-cols-4 xl:grid-cols-8">
-            <Stat label="Permits" value={r.totals.permits} /><Stat label="Food" value={r.totals.food} /><Stat label="Non-food" value={r.totals.non_food} />
-            <Stat label="Active" value={r.totals.active} color="#1C7C4A" /><Stat label="Expiring" value={r.totals.expiring} color="#A85F00" /><Stat label="Expired" value={r.totals.expired} color="#B42318" />
-            <Stat label="Employees" value={r.totals.employees} /><Stat label="Health cards" value={r.totals.health_cards} />
+          <div className="mb-8 grid grid-cols-3 gap-5 sm:max-w-md"><StatSkeleton /><StatSkeleton /><StatSkeleton /></div>
+          <Card bodyClass="p-0"><TableSkeleton cols={6} rows={6} /></Card>
+        </>) : (
+        <>
+          <div className="mb-8 grid grid-cols-3 gap-5 sm:max-w-md">
+            <Stat label="Entries" value={r.totals.entries} /><Stat label="Permits" value={r.totals.permits} /><Stat label="Health cards" value={r.totals.health_cards} />
           </div>
-          <Card title="By barangay" bodyClass="p-0" className="mb-8">
-            <table>
-              <thead><tr><Th>Barangay</Th><Th className="w-[84px]">Permits</Th><Th className="w-[72px] hidden md:table-cell">Food</Th><Th className="w-[116px] hidden md:table-cell">Non-food</Th><Th className="w-[80px] hidden sm:table-cell">Active</Th><Th className="w-[92px] hidden sm:table-cell">Expiring</Th><Th className="w-[84px] hidden sm:table-cell">Expired</Th><Th className="w-[104px] hidden lg:table-cell">Employees</Th><Th className="w-[110px]">Health cards</Th></tr></thead>
-              <tbody>{r.by_barangay.map((b) => <tr key={b.barangay}><Td className="font-semibold">{b.barangay}</Td><Td>{b.permits}</Td><Td className="hidden md:table-cell">{b.food}</Td><Td className="hidden md:table-cell">{b.non_food}</Td><Td className="hidden sm:table-cell">{b.active}</Td><Td className="hidden sm:table-cell">{b.expiring}</Td><Td className="hidden sm:table-cell">{b.expired}</Td><Td className="hidden lg:table-cell">{b.employees}</Td><Td>{b.health_cards}</Td></tr>)}
-                {!r.by_barangay.length && <tr><Td colSpan="9" className="text-center text-muted">No permits for these filters.</Td></tr>}</tbody>
-            </table>
-          </Card>
-          <Card title="Establishments" bodyClass="p-0" actions={<StatusLegend />}>
+          <Card title={periodLabel} bodyClass="p-0">
             <table>
               <thead><tr>
-                <Th className="w-11"><input type="checkbox" aria-label="Select all" checked={all} onChange={() => setSel(all ? new Set() : new Set(r.rows.map((x) => x.establishment_id)))} /></Th>
-                <Th className="w-[150px] hidden md:table-cell">Permit no.</Th><Th>Establishment</Th><Th className="w-[116px] hidden lg:table-cell">Type</Th><Th className="hidden lg:table-cell">Barangay</Th>
-                <Th className="w-[118px] hidden xl:table-cell">Issued</Th><Th className="w-[118px] hidden xl:table-cell">Valid until</Th><Th className="w-[78px] text-center">Status</Th><Th className="w-[112px]">Health cards</Th></tr></thead>
-              <tbody>{r.rows.map((x) => (
-                <ClickRow key={x.permit_id} label={`Open ${x.business_name}`} onOpen={() => navigate(`/permits/${x.establishment_id}`)}>
-                  <Td onClick={(ev) => ev.stopPropagation()}><input type="checkbox" aria-label={`Select ${x.business_name}`} checked={sel.has(x.establishment_id)} onChange={() => toggle(x.establishment_id)} /></Td>
-                  <Td className="hidden font-semibold md:table-cell">{x.permit_no}</Td><Td title={x.business_name} className="font-semibold text-ink">{x.business_name}</Td>
-                  <Td className="hidden lg:table-cell"><ClassBadge value={x.classification} /></Td><Td className="hidden lg:table-cell">{x.barangay}</Td>
-                  <Td className="hidden xl:table-cell">{fmtDate(x.issued_at)}</Td><Td className="hidden xl:table-cell">{fmtDate(x.expires_at)}</Td>
-                  <Td className="text-center"><StatusDot status={x.status} /></Td><Td>{x.health_cards} of {x.employees}</Td>
-                </ClickRow>))}</tbody>
+                <Th className="w-[118px] hidden md:table-cell">Date</Th><Th className="w-[150px]">Document no.</Th><Th>Establishment / Person</Th>
+                <Th className="w-[140px] hidden lg:table-cell">Document</Th><Th className="hidden lg:table-cell">Barangay</Th><Th className="hidden sm:table-cell">Recorded by</Th></tr></thead>
+              <tbody>
+                {rows.map((x) => (
+                  <ClickRow key={x.number} label={`View ${x.number}`} onOpen={() => setOpen(x)}>
+                    <Td className="hidden md:table-cell">{fmtDate(x.date)}</Td><Td className="font-semibold">{x.number}</Td>
+                    <Td title={x.name} className="font-semibold text-ink">{x.name}</Td><Td className="hidden lg:table-cell">{TYPE_LABEL[x.type]}</Td>
+                    <Td className="hidden lg:table-cell">{x.barangay}</Td><Td className="hidden sm:table-cell">{x.created_by_name || 'Not recorded'}</Td>
+                  </ClickRow>))}
+                {!rows.length && <tr><Td colSpan="6" className="text-center text-muted">Nothing recorded for this {f.period}.</Td></tr>}
+              </tbody>
             </table>
           </Card>
         </>)}
+
+      {open && <EntryModal entry={open} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+function EntryModal({ entry: x, onClose }) {
+  const navigate = useNavigate();
+  const permit = x.type === 'permit';
+  const details = [
+    ['Document no.', x.number],
+    ['Date recorded', fmtDate(x.date)],
+    ['Recorded by', x.created_by_name ? `${x.created_by_name} (${x.created_by})` : 'Not recorded'],
+    [permit ? 'Establishment' : 'Name', x.name],
+    [permit ? 'Owner' : 'Occupation', x.detail],
+    ...(permit
+      ? [['Type', CLASSIFICATION_LABEL[x.classification]]]
+      : [['Age / Sex', [x.age, x.sex].filter((v) => v != null && v !== '').join(' / ')], ['Nationality', x.nationality], ['Place of work', x.establishment]]),
+    ['Address', x.address],
+    ['Barangay', x.barangay],
+    ['Application', x.application_type],
+    ['Valid until', fmtDate(x.expires_at)],
+    ['Sanitary inspector', x.inspector],
+    ['Physician', x.physician],
+  ];
+
+  return (
+    <Modal title={`${TYPE_LABEL[x.type]} entry`} onClose={onClose} wide
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>Close</Button>
+        {(!permit || x.establishment_id) && (
+          <Button onClick={() => navigate(permit ? `/permits/${x.establishment_id}` : `/health-cards/${x.number}`)}>Open record</Button>)}
+      </>}>
+      <div className="mb-4"><StatusBadge status={x.status} /></div>
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        {details.map(([k, v]) => (
+          <div key={k}><dt className="text-[12.5px] text-muted">{k}</dt><dd className="text-[14.5px] text-ink">{v || '—'}</dd></div>))}
+      </dl>
+      <h3 className="mb-1 mt-5 text-[15px] text-ink">Receipts</h3>
+      {x.receipts.length
+        ? x.receipts.map((o) => <p key={o.type} className="text-[14px] text-ink">{o.type}: {o.number}, {fmtDate(o.date)}, {money(o.amount)}</p>)
+        : <p className="text-[14px] text-muted">No receipt recorded.</p>}
+    </Modal>
   );
 }

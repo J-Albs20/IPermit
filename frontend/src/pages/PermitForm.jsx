@@ -194,10 +194,10 @@ export default function PermitForm() {
                   onChange={(v) => setBiz((b) => ({ ...b, [k]: v }))} />
               ))}
             </div>
-            {editable && (
+            {/* {editable && (
               <div className="mt-4"><p className="mb-1 text-[13.5px] font-medium">Map pin</p>
                 <LocationPicker latitude={biz.latitude} longitude={biz.longitude} onChange={(la, lo) => setBiz((b) => ({ ...b, latitude: la, longitude: lo }))} height={190} /></div>
-            )}
+            )} */}
             {!renewal && employees.length > 0 && (
               <p className="mt-3.5 flex items-center gap-2 rounded-md bg-brand-light px-3 py-2 text-[13px] text-brand-dark"><Users size={15} /> {employees.length} employee{employees.length > 1 ? 's' : ''} from SCIMS will be added to this establishment.</p>
             )}
@@ -208,9 +208,9 @@ export default function PermitForm() {
               <Field label="Official receipt no." required error={err('or_no')} hint="Up to 11 characters"><Input maxLength={11} value={receipt.or_no} onChange={setR('or_no')} /></Field>
               <Field label="Official receipt amount" required error={err('or_amount')}><Input type="number" min="0" step="0.01" value={receipt.or_amount} onChange={setR('or_amount')} /></Field>
               <Field label="Official receipt date" required error={err('or_date')}><Input type="date" value={receipt.or_date} onChange={setR('or_date')} /></Field>
-              <Field label="Cedula no." error={err('cedula_no')} hint="Optional, up to 11 characters"><Input maxLength={11} value={receipt.cedula_no} onChange={setR('cedula_no')} /></Field>
+              {/* <Field label="Cedula no." error={err('cedula_no')} hint="Optional, up to 11 characters"><Input maxLength={11} value={receipt.cedula_no} onChange={setR('cedula_no')} /></Field>
               <Field label="Cedula amount" error={err('cedula_amount')}><Input type="number" min="0" step="0.01" value={receipt.cedula_amount} onChange={setR('cedula_amount')} /></Field>
-              <Field label="Cedula date" error={err('cedula_date')}><Input type="date" value={receipt.cedula_date} onChange={setR('cedula_date')} /></Field>
+              <Field label="Cedula date" error={err('cedula_date')}><Input type="date" value={receipt.cedula_date} onChange={setR('cedula_date')} /></Field> */}
             </div>
           </Card>
         </div>

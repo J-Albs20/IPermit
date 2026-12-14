@@ -275,23 +275,22 @@ export function inspectionLogPage(rows, office, rangeLabel) {
 </div>`;
 }
 
-/* ------------------------------ Summary report ------------------------------ */
+/* ------------------------------ Logbook: one section per barangay ------------------------------ */
 
-export function summaryPage(r, office, filtersLabel) {
-  const t = r.totals;
-  const brgy = r.by_barangay.map((b) => `<tr><td>${esc(b.barangay)}</td><td class="c">${b.permits}</td><td class="c">${b.food}</td><td class="c">${b.non_food}</td><td class="c">${b.active}</td><td class="c">${b.expiring}</td><td class="c">${b.expired}</td><td class="c">${b.employees}</td><td class="c">${b.health_cards}</td></tr>`).join('');
-  const list = r.rows.map((x) => `<tr><td>${esc(x.permit_no)}</td><td>${esc(x.business_name)}</td><td>${x.classification === 'food' ? 'Food' : 'Non-food'}</td><td>${esc(x.barangay || '')}</td><td>${esc(fmtDate(x.issued_at))}</td><td>${esc(fmtDate(x.expires_at))}</td><td class="c">${x.health_cards}/${x.employees}</td></tr>`).join('');
-  return `<div class="page">
+export function logbookPages(rows, office, periodLabel) {
+  const groups = [...new Set(rows.map((r) => r.barangay))].sort();
+  return groups.map((barangay) => {
+    const list = rows.filter((r) => r.barangay === barangay);
+    const permits = list.filter((r) => r.type === 'permit').length;
+    const body = list.map((r, n) => `<tr><td class="c">${n + 1}</td><td>${esc(fmtDate(r.date))}</td><td>${esc(r.number)}</td>
+      <td>${r.type === 'permit' ? 'Sanitary permit' : 'Health card'}</td><td>${esc(r.name)}</td><td>${esc(r.detail || '')}</td>
+      <td>${esc(r.application_type)}</td><td>${esc(r.receipts.map((x) => x.number).join(', '))}</td><td>${esc(r.created_by_name || 'Not recorded')}</td></tr>`).join('');
+    return `<div class="page">
   <div class="hdr">${esc(office.republic)}<br>${esc(office.city)}<br><span class="office">${esc(office.name).toUpperCase()}</span></div>
-  <h2 class="t">SUMMARY REPORT — SANITARY PERMITS AND HEALTH CARDS, ${r.year}</h2>
-  <p class="c small">${esc(filtersLabel)}</p>
-  <table class="nb" style="margin:8px 0"><tr>
-    <td><b>Permits issued:</b> ${t.permits}</td><td><b>Food:</b> ${t.food}</td><td><b>Non-food:</b> ${t.non_food}</td>
-    <td><b>Active:</b> ${t.active}</td><td><b>Expiring:</b> ${t.expiring}</td><td><b>Expired:</b> ${t.expired}</td>
-    <td><b>Employees:</b> ${t.employees}</td><td><b>Health cards:</b> ${t.health_cards}</td></tr></table>
-  <h2 class="t" style="text-align:left;font-size:13px">By barangay</h2>
-  <table><thead><tr><th>Barangay</th><th>Permits</th><th>Food</th><th>Non-food</th><th>Active</th><th>Expiring</th><th>Expired</th><th>Employees</th><th>Health cards</th></tr></thead><tbody>${brgy}</tbody></table>
-  <h2 class="t" style="text-align:left;font-size:13px;margin-top:14px">Sanitary permits issued</h2>
-  <table><thead><tr><th>Permit No.</th><th>Establishment</th><th>Type</th><th>Barangay</th><th>Issued</th><th>Valid until</th><th>Health cards / employees</th></tr></thead><tbody>${list}</tbody></table>
+  <h2 class="t">LOGBOOK OF SANITARY PERMITS AND HEALTH CARDS</h2>
+  <p class="c"><b>Barangay: ${esc(barangay)}</b><br>${esc(periodLabel)}</p>
+  <table><thead><tr><th>#</th><th>Date</th><th>Document No.</th><th>Document</th><th>Establishment / Person</th><th>Owner / Occupation</th><th>Application</th><th>Receipt No.</th><th>Recorded by</th></tr></thead><tbody>${body}</tbody></table>
+  <p class="small">Sanitary permits: ${permits} &nbsp; Health cards: ${list.length - permits} &nbsp; Total: ${list.length}</p>
 </div>`;
+  }).join('');
 }

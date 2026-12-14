@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, Field, Input, PageHeader, Select, Spinner, useToast } from '../components/ui';
+import { Button, Card, Field, Input, PageHeader, Select, useToast } from '../components/ui';
 import AddressInput, { ADDRESS_OPTION_KEY } from '../components/AddressInput';
 import SearchSelect, { personOption, personValue } from '../components/SearchSelect';
 import { fmtDate } from '../lib/format';
+import { FormSkeleton } from '../components/Skeletons';
 
 const NO_ADDR = { street: '', barangay: '', city: '', province: '' };
 const addrOf = (e) => ({ street: e?.street || '', barangay: e?.barangay || '', city: e?.city || '', province: e?.province || '' });
@@ -103,7 +104,7 @@ export default function HealthCardForm() {
     } catch (x) { setErrors(fieldErrors(x)); toast(errorMessage(x), 'error'); } finally { setBusy(false); }
   };
 
-  if (loading || !meta) return <Spinner />;
+  if (loading || !meta) return <FormSkeleton fields={8} />;
 
   return (
     <form onSubmit={submit}>

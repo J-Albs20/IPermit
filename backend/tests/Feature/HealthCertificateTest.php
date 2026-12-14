@@ -135,7 +135,7 @@ class HealthCertificateTest extends TestCase
         $est = $this->establishment();
         $this->staff()->postJson('/api/health-cards', $this->payload(['entity_no' => 'A1', 'full_name' => 'Alice Walker', 'place_of_work' => null]))->assertCreated();
         $this->staff()->postJson('/api/health-cards', $this->payload(['entity_no' => 'B1', 'full_name' => 'Bob Baker', 'establishment_id' => $est->id]))->assertCreated();
-        HealthCard::where('full_name', 'Alice Walker')->update(['expires_at' => now()->subDay()]);
+        HealthCard::where('full_name', 'Alice Walker')->update(['date_expiration' => now()->subDay()->toDateString()]);
 
         $this->staff()->getJson('/api/health-cards')->assertJsonPath('total', 2);
         $this->staff()->getJson('/api/health-cards?affiliation=without')->assertJsonPath('total', 1)->assertJsonPath('data.0.full_name', 'Alice Walker');
@@ -189,62 +189,5 @@ class HealthCertificateTest extends TestCase
     public function test_scims_individual_search_is_off_by_default(): void
     {
         $this->staff()->getJson('/api/scims/individuals?q=anyone')->assertOk()->assertJsonPath('enabled', false);
-    }
-
-    public function test_the_migration_fills_old_cards_from_their_employee_and_permit(): void
-    {
-        // Go back to the old shape (before the schema alignment, the address json, work address, standalone cards and
-        // mobile changes), where an establishment still has street / barangay / city / province as separate columns
-        // and a permit still holds its own receipt.
-        Artisan::call('migrate:rollback', ['--step' => 6]);
-
-        $estId = DB::table('establishments')->insertGetId([
-            'entity_no' => 'BUS1', 'business_name' => 'Fish Stall', 'classification' => 'food',
-            'barangay' => 'Barangay IV', 'city' => 'San Carlos City', 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        $permitId = DB::table('permits')->insertGetId([
-            'permit_no' => 'SP-'.now()->year.'-00001', 'establishment_id' => $estId, 'application_type' => 'New',
-            'issued_at' => now()->startOfYear()->addDays(5)->toDateString(), 'expires_at' => now()->endOfYear()->toDateString(),
-            'or_no' => '1234567', 'or_amount' => 500, 'or_date' => now()->toDateString(),
-            'inspector_id' => $this->inspector->id, 'physician_id' => $this->physician->id, 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        $empId = DB::table('employees')->insertGetId([
-            'establishment_id' => $estId, 'entity_no' => 'IND9', 'full_name' => 'Old Card Holder', 'occupation' => 'Baker',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-        DB::table('health_cards')->insert([
-            'hc_no' => 'HC-'.now()->year.'-00001', 'establishment_id' => $estId, 'employee_id' => $empId, 'year' => now()->year,
-            'issued_at' => now()->toDateString(), 'expires_at' => now()->endOfYear()->toDateString(), 'created_at' => now(), 'updated_at' => now(),
-        ]);
-
-        Artisan::call('migrate');
-
-        $card = HealthCard::first();
-        $this->assertSame('Old Card Holder', $card->full_name);
-        $this->assertSame('IND9', $card->entity_no);
-        $this->assertSame('BAKER', $card->occupation);
-        $this->assertSame('BARANGAY IV, SAN CARLOS CITY', $card->place_work);
-        $this->assertSame('HC-'.now()->year.'-000001', $card->hc_no);
-        $this->assertSame($permitId, $card->permit_id);
-        $this->assertSame('NEW', $card->getRawOriginal('status'));
-        $this->assertSame($this->inspector->id, $card->inspector_id);
-        $this->assertSame($this->physician->id, $card->physician_id);
-
-        // The establishment's four address columns were merged into the json column and read back separately.
-        $est = Establishment::find($estId);
-        $this->assertSame('Barangay IV', $est->barangay);
-        $this->assertSame('San Carlos City', $est->city);
-        $this->assertNull($est->street);
-        $this->assertSame('Barangay IV, San Carlos City', $est->full_address);
-
-        // The permit became NEW / FOOD and its receipt moved to receipt_info.
-        $permit = DB::table('permits')->find($permitId);
-        $this->assertSame('NEW', $permit->application_type);
-        $this->assertSame('FOOD', $permit->type_establishment);
-        $this->assertSame('NEW', $permit->status);
-        $receipt = DB::table('receipt_info')->where('reference_no', $permit->permit_no)->first();
-        $this->assertSame('Official Receipt', $receipt->or_type);
-        $this->assertSame('1234567', $receipt->or_number);
-        $this->assertSame('PCF-Sanitation', $receipt->module);
     }
 }

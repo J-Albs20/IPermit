@@ -23,7 +23,7 @@ class SanitaryOrder extends Model
 
     public function inspection()
     {
-        return $this->belongsTo(Inspection::class);
+        return $this->belongsTo(Inspection::class, 'inspection_id', 'inspection_id');
     }
 
     public function headInspector()

@@ -4,12 +4,13 @@ import { ArrowLeft, Pencil, Plus, Printer, RefreshCw } from 'lucide-react';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClassBadge, ClickRow, Confirm, Empty, Field, Input, Modal, RowMenu, Select, Spinner, StandardBadge, StatusBadge, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
+import { Button, Card, ClassBadge, ClickRow, Confirm, Empty, Field, Input, Modal, RowMenu, Select, StandardBadge, StatusBadge, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
 import InspectionModal from '../components/InspectionModal';
 import LocationPicker from '../components/LocationPicker';
 import { fmtDate, money, ordinal } from '../lib/format';
 import { printHealthCards, printInspectionForm, printOrder, printPermitById, printPermits } from '../lib/printActions';
 import { fetchBarangays } from '../lib/psgc';
+import { DetailSkeleton } from '../components/Skeletons';
 
 const TABS = ['Employees', 'Permits', 'Inspections', 'Sanitary orders'];
 
@@ -28,7 +29,7 @@ export default function EstablishmentDetails() {
   const load = useCallback(() => api.get(`/establishments/${id}`).then((r) => setE(r.data)).catch((x) => toast(errorMessage(x), 'error')), [id, toast]);
   useEffect(() => { load(); }, [load]);
 
-  if (!e || !meta) return <Spinner />;
+  if (!e || !meta) return <DetailSkeleton />;
   const permit = e.permit;
 
   const sync = async () => {

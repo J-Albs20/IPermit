@@ -88,7 +88,7 @@ class SanitaryOrderController extends Controller
     {
         $d = $request->validate([
             'establishment_id' => ['required', 'exists:establishments,id'],
-            'inspection_id' => ['nullable', 'exists:inspections,id'],
+            'inspection_id' => ['nullable', 'exists:sanitary_inspection,inspection_id'],
             'inspected_on' => ['required', 'date'],
             'reinspected_on' => ['nullable', 'date', 'after_or_equal:inspected_on'],
             'processed_on' => ['required', 'date'],
@@ -103,7 +103,7 @@ class SanitaryOrderController extends Controller
         // An order that cites an inspection must cite one of the same business.
         if (! empty($d['inspection_id'])) {
             abort_unless(
-                Inspection::whereKey($d['inspection_id'])->where('establishment_id', $d['establishment_id'])->exists(),
+                Inspection::whereKey($d['inspection_id'])->ofEstablishment((int) $d['establishment_id'])->exists(),
                 422,
                 'That inspection belongs to a different establishment.'
             );

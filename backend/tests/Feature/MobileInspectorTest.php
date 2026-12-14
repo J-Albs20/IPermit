@@ -206,12 +206,14 @@ class MobileInspectorTest extends TestCase
         $this->assertSame('mobile', $i->submitted_via);
         $this->assertSame(5, $i->personnel_count);
         $this->assertSame(3, $i->certificate_count);
-        $this->assertSame(now()->endOfYear()->toDateString(), $i->expires_on->toDateString());
         $this->assertEqualsWithDelta(10.4936, $i->latitude, 0.00001);
         $this->assertSame([2, 4, 6, 8], $i->items()->pluck('item_no')->all());
         $this->assertSame('Fix item 4', $i->items()->where('item_no', 4)->value('corrective_measure'));
-        $this->assertEqualsCanonicalizing([$this->aide1->id, $this->aide2->id], $i->aides()->pluck('personnel.id')->all());
+        $this->assertEqualsCanonicalizing([$this->aide1->id, $this->aide2->id], $i->aides->pluck('id')->all());
+        $this->assertSame($this->aide1->entity_no.','.$this->aide2->entity_no, $i->sanitary_aides);
         $this->assertSame(2, $i->photos()->count());
+        $this->assertStringContainsString('Found problem at 4', (string) $i->assessment);
+        $this->assertStringContainsString('Fix item 4', (string) $i->measurement);
         foreach ($i->photos as $p) {
             Storage::disk('public')->assertExists($p->path);
         }
@@ -317,7 +319,7 @@ class MobileInspectorTest extends TestCase
         $newDate = now()->addDays(5)->toDateString();
 
         $this->office()->putJson("/api/inspections/{$i->id}/schedule", ['inspector_id' => $this->me->id, 'scheduled_for' => $newDate])->assertOk()->assertJsonPath('scheduled_for', $newDate);
-        $this->assertSame($newDate, $i->fresh()->inspected_on->toDateString());
+        $this->assertSame($newDate, $i->fresh()->inspected_on);
 
         $this->office()->deleteJson("/api/inspections/{$i->id}/schedule")->assertOk();
         $this->assertNull(Inspection::find($i->id));

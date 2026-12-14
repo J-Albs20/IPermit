@@ -1,5 +1,5 @@
 import api, { errorMessage } from './api';
-import { healthCardsPages, inspectionFormPage, inspectionLogPage, openPrintWindow, permitPage, printInto, sanitaryOrderPage, summaryPage } from './print';
+import { healthCardsPages, inspectionFormPage, inspectionLogPage, openPrintWindow, permitPage, printInto, sanitaryOrderPage, logbookPages } from './print';
 
 /** Each action opens the print window straight away (click context), loads data, then prints. */
 async function run(toast, title, build, opts) {
@@ -48,7 +48,15 @@ export const printInspectionLog = (toast, meta, params, rangeLabel) =>
     { landscape: true }
   );
 
-export const printSummary = (toast, meta, report, filtersLabel) => run(toast, 'Summary Report', async () => summaryPage(report, meta.office, filtersLabel));
+export const printLogbook = (toast, meta, rows, periodLabel) =>
+  run(toast, 'Logbook', async () => logbookPages(rows, meta.office, periodLabel), { landscape: true });
+
+/** Exact permits, e.g. the ones listed in the logbook. */
+export const printPermitsByIds = (toast, meta, permitIds) =>
+  run(toast, 'Sanitary Permits', async () => {
+    const { data } = await api.post('/print/permits', { permit_ids: permitIds });
+    return data.data.map((p) => permitPage(p, meta.office)).join('');
+  });
 
 /** One exact permit (e.g. an older year from the permit history). */
 export const printPermitById = (toast, meta, permitId) =>

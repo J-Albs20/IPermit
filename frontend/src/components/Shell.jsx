@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { BarChart3, ClipboardCheck, FileText, FileWarning, HeartPulse, LayoutDashboard, LogOut, Map, Menu, Users, X } from 'lucide-react';
+import { BookOpen, ClipboardCheck, FileText, FileWarning, HeartPulse, LayoutDashboard, LogOut, Map, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const NAV = [
@@ -10,7 +10,7 @@ const NAV = [
   { to: '/inspections', label: 'Inspections', icon: ClipboardCheck },
   { to: '/orders', label: 'Sanitary orders', icon: FileWarning },
   { to: '/map', label: 'Map', icon: Map },
-  { to: '/reports', label: 'Summary reports', icon: BarChart3 },
+  { to: '/reports', label: 'Logbook', icon: BookOpen },
   { to: '/personnel', label: 'Personnel', icon: Users },
 ];
 

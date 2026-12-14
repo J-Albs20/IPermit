@@ -11,17 +11,17 @@ class DocumentNumber
 {
     public static function permit(int $year): string
     {
-        return self::next('SP', $year, Permit::class, 'permit_no');
+        return self::next('SP', $year, Permit::class, 'permit_id');
     }
 
     public static function healthCard(int $year): string
     {
-        return self::next('HC', $year, HealthCard::class, 'hc_no', 6);
+        return self::next('HC', $year, HealthCard::class, 'healthcard_id', 6);
     }
 
     public static function inspection(int $year): string
     {
-        return self::next('IS', $year, Inspection::class, 'inspection_no', 6);
+        return self::next('IS', $year, Inspection::class, 'inspection_id', 6);
     }
 
     /** What the next number will be, shown on the form before saving. */

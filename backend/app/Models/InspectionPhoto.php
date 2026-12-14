@@ -8,6 +8,8 @@ class InspectionPhoto extends Model
 {
     protected $fillable = ['inspection_id', 'path'];
 
+    protected $casts = ['inspection_id' => 'string'];
+
     protected $appends = ['url'];
 
     /** Built from the request's own host, so a phone reaching the server by IP or adb reverse gets a working link. */

@@ -24,6 +24,16 @@ class User extends Authenticatable
         return ['email_verified_at' => 'datetime', 'password' => 'hashed'];
     }
 
+    protected static function booted(): void
+    {
+        // Documents record who made them by entity no, so every account needs one.
+        static::created(function (User $u) {
+            if (empty($u->entity_no)) {
+                $u->forceFill(['entity_no' => 'USR'.str_pad((string) $u->id, 7, '0', STR_PAD_LEFT)])->saveQuietly();
+            }
+        });
+    }
+
     public function personnel()
     {
         return $this->belongsTo(Personnel::class);

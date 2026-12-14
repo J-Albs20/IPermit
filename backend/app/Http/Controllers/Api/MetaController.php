@@ -25,7 +25,7 @@ class MetaController extends Controller
             'below_standard' => config('sanitary.below_standard'),
             'barangays' => Establishment::query()->get(['id', 'address'])->pluck('barangay')->filter()->unique()->sort()->values(),
             'address_options' => $this->addressOptions(),
-            'years' => Permit::query()->get(['issued_at'])->map(fn ($p) => $p->issued_at->year)->push($year)->unique()->sortDesc()->values(),
+            'years' => Permit::query()->get(['created_at'])->map(fn ($p) => $p->created_at->year)->push($year)->unique()->sortDesc()->values(),
             'next_permit_no' => DocumentNumber::peek('SP', $year),
             'next_hc_no' => DocumentNumber::peek('HC', $year),
             'today' => now()->toDateString(),
@@ -38,7 +38,7 @@ class MetaController extends Controller
     {
         $rows = Establishment::query()->get(['id', 'address'])
             ->map(fn ($e) => ['street' => $e->street, 'barangay' => $e->barangay, 'city' => $e->city, 'province' => $e->province])
-            ->concat(HealthCard::query()->whereNotNull('work_address')->get(['id', 'work_address'])->map(fn ($c) => $c->work_address ?? []));
+            ->concat(HealthCard::query()->whereNotNull('work_address')->get(['healthcard_id', 'work_address'])->map(fn ($c) => $c->work_address ?? []));
 
         $pick = fn (string $key, ?string $default = null) => $rows->pluck($key)->push($default)->filter()->unique()->sort()->values();
 

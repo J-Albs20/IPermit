@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class InspectionController extends Controller
 {
-    private const WITH = ['establishment.latestPermit', 'inspector', 'aides', 'items', 'photos'];
+    private const WITH = ['establishment.latestPermit', 'inspector', 'items', 'photos'];
 
     /** Also feeds the printed "Food and Non-Food Establishment Inspection Report" (per_page=all). */
     public function index(Request $request)
@@ -32,8 +32,8 @@ class InspectionController extends Controller
 
         $query = Inspection::query()
             ->with(self::WITH)
-            ->when($f['from'] ?? null, fn ($q, $v) => $q->whereDate('inspected_on', '>=', $v))
-            ->when($f['to'] ?? null, fn ($q, $v) => $q->whereDate('inspected_on', '<=', $v))
+            ->when($f['from'] ?? null, fn ($q, $v) => $q->whereDate('date_inspection', '>=', $v))
+            ->when($f['to'] ?? null, fn ($q, $v) => $q->whereDate('date_inspection', '<=', $v))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
             ->when($f['standard'] ?? null, fn ($q, $v) => $q->where('standard', $v))
             ->when($f['classification'] ?? null, fn ($q, $v) => $q->whereHas('establishment', fn ($e) => $e->where('classification', $v)))
@@ -41,8 +41,8 @@ class InspectionController extends Controller
                 $like = '%'.$term.'%';
                 $q->whereHas('establishment', fn ($e) => $e->where('business_name', 'like', $like)->orWhere('owner_name', 'like', $like));
             })
-            ->orderBy('inspected_on', ($f['from'] ?? null) || ($f['to'] ?? null) ? 'asc' : 'desc')
-            ->orderBy('id');
+            ->orderBy('date_inspection', ($f['from'] ?? null) || ($f['to'] ?? null) ? 'asc' : 'desc')
+            ->orderBy('inspection_id');
 
         if (($f['per_page'] ?? null) === 'all') {
             return response()->json(['data' => $query->limit(2000)->get()]);
@@ -87,7 +87,7 @@ class InspectionController extends Controller
             'inspected_on' => $d['scheduled_for'],       // the planned date, until the inspector submits the real one
             // The inspector sees these as the starting values on the phone.
             'personnel_count' => Establishment::withCount('employees')->find($d['establishment_id'])->employees_count,
-            'certificate_count' => HealthCard::where('establishment_id', $d['establishment_id'])->where('year', now()->year)->count(),
+            'certificate_count' => HealthCard::ofEstablishment((int) $d['establishment_id'])->ofYear(now()->year)->count(),
         ]);
 
         return response()->json($inspection->load(self::WITH), 201);
@@ -146,9 +146,9 @@ class InspectionController extends Controller
             'inspector_id' => ['required', Rule::exists('personnel', 'id')->where('role', 'inspector')],
             'aide_ids' => ['nullable', 'array', 'max:4'],
             'aide_ids.*' => ['distinct', Rule::exists('personnel', 'id')->where('role', 'aide')],
-            'expires_on' => ['nullable', 'date', 'after_or_equal:inspected_on'],
             'violations' => ['nullable', 'string', 'max:5000'],
             'measurement' => ['nullable', 'string', 'max:5000'],
+            'assessment' => ['nullable', 'string', 'max:5000'],
             'items' => ['nullable', 'array', 'max:20'],
             'items.*.item_no' => ['required', 'integer', 'between:1,20', 'distinct'],
             'items.*.assessment' => ['nullable', 'string', 'max:1000'],
@@ -173,16 +173,15 @@ class InspectionController extends Controller
             'inspected_on' => $d['inspected_on'],
             'personnel_count' => $d['personnel_count'],
             'certificate_count' => $d['certificate_count'],
-            'expires_on' => $d['expires_on'] ?? null,
             'violations' => $d['violations'] ?? null,
             'measurement' => $d['measurement'] ?? null,
+            'assessment' => $d['assessment'] ?? null,
+            'demerit' => $food ? Inspection::demeritCode(array_column($items, 'item_no')) : null,
         ] + ($food
             ? InspectionScorer::score(count($items))
             : ['demerit_total' => 0, 'rating' => null, 'standard' => null]));
+        $inspection->setAideIds($d['aide_ids'] ?? []);
         $inspection->save();
-
-        $inspection->aides()->sync($d['aide_ids'] ?? []);
-        $inspection->syncAideNumbers();
 
         $inspection->items()->delete();
         foreach ($items as $row) {

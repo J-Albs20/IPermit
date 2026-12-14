@@ -82,7 +82,6 @@ export default function InspectionModal({ inspection: i, onClose, onChanged }) {
       <dl className="mb-5">
         <Row label="Inspection no.">{i.inspection_no}</Row>
         <Row label="Date of inspection">{fmtDate(i.inspected_on)}</Row>
-        <Row label="Date exp.">{i.expires_on ? fmtDate(i.expires_on) : ''}</Row>
         <Row label="Sanitation inspector">{i.inspector?.full_name}</Row>
         <Row label="Sanitary aides">{(i.aides || []).map((a) => a.full_name).join(', ')}</Row>
         <Row label="No. of personnel">{String(i.personnel_count)}</Row>

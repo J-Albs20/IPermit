@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Card, ClassBadge, PageHeader, Select, Spinner, StatusBadge, useToast } from '../components/ui';
+import { Card, ClassBadge, PageHeader, Select, StatusBadge, useToast } from '../components/ui';
 import { SAN_CARLOS } from '../components/LocationPicker';
 import { fmtDate } from '../lib/format';
+import { MapSkeleton } from '../components/Skeletons';
 
 const COLORS = { Active: '#1C7C4A', Expiring: '#A85F00', Expired: '#B42318' };
 
@@ -39,7 +40,7 @@ export default function GisMap() {
       </div></Card>
       <Card bodyClass="p-0">
         <div className="relative h-[560px]">
-          {!rows ? <Spinner /> : (
+          {!rows ? <MapSkeleton /> : (
             <MapContainer center={SAN_CARLOS} zoom={13} style={{ height: '100%', width: '100%' }}>
               <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
               {rows.map((e) => (

@@ -15,8 +15,8 @@ class SyncDocumentStatus extends Command
     public function handle(): int
     {
         $today = now()->toDateString();
-        $permits = DB::table('permits')->where('expires_at', '<', $today)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'EXPIRED'))->update(['status' => 'EXPIRED']);
-        $cards = DB::table('health_cards')->where('expires_at', '<', $today)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'EXPIRED'))->update(['status' => 'EXPIRED']);
+        $permits = DB::table('sanitary_permit')->where('date_expiration', '<', $today)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'EXPIRED'))->update(['status' => 'EXPIRED']);
+        $cards = DB::table('sanitary_healthcard')->where('date_expiration', '<', $today)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'EXPIRED'))->update(['status' => 'EXPIRED']);
 
         $this->info("Marked {$permits} permit(s) and {$cards} health certificate(s) as EXPIRED.");
 

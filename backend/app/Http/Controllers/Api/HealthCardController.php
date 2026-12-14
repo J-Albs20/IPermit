@@ -23,7 +23,7 @@ class HealthCardController extends Controller
     {
         $f = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'entity_no' => ['nullable', 'string', 'max:50'],
+            'entity_no' => ['nullable', 'string', 'max:15'],
             'year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'affiliation' => ['nullable', Rule::in(['with', 'without'])],
             'status' => ['nullable', Rule::in(['Active', 'Expiring', 'Expired'])],
@@ -33,20 +33,19 @@ class HealthCardController extends Controller
         $window = now()->addDays(config('sanitary.expiring_days'))->toDateString();
 
         $query = HealthCard::query()
-            ->with('establishment:id,business_name')
-            ->when($f['entity_no'] ?? null, fn ($q, $v) => $q->where('entity_no', $v))
-            ->when($f['year'] ?? null, fn ($q, $v) => $q->where('year', $v))
-            ->when(($f['affiliation'] ?? null) === 'with', fn ($q) => $q->whereNotNull('establishment_id'))
-            ->when(($f['affiliation'] ?? null) === 'without', fn ($q) => $q->whereNull('establishment_id'))
-            ->when(($f['status'] ?? null) === 'Expired', fn ($q) => $q->where('expires_at', '<', $today))
-            ->when(($f['status'] ?? null) === 'Expiring', fn ($q) => $q->whereBetween('expires_at', [$today, $window]))
-            ->when(($f['status'] ?? null) === 'Active', fn ($q) => $q->where('expires_at', '>', $window))
+            ->when($f['entity_no'] ?? null, fn ($q, $v) => $q->where('employee', $v))
+            ->when($f['year'] ?? null, fn ($q, $v) => $q->whereYear('created_at', $v))
+            ->when(($f['affiliation'] ?? null) === 'with', fn ($q) => $q->whereNotNull('permit_id'))
+            ->when(($f['affiliation'] ?? null) === 'without', fn ($q) => $q->whereNull('permit_id'))
+            ->when(($f['status'] ?? null) === 'Expired', fn ($q) => $q->where('date_expiration', '<', $today))
+            ->when(($f['status'] ?? null) === 'Expiring', fn ($q) => $q->whereBetween('date_expiration', [$today, $window]))
+            ->when(($f['status'] ?? null) === 'Active', fn ($q) => $q->where('date_expiration', '>', $window))
             ->when($f['q'] ?? null, function ($q, $term) {
                 $like = '%'.$term.'%';
-                $q->where(fn ($w) => $w->where('full_name', 'like', $like)->orWhere('hc_no', 'like', $like)
-                    ->orWhere('entity_no', 'like', $like)->orWhere('place_work', 'like', $like));
+                $q->where(fn ($w) => $w->where('full_name', 'like', $like)->orWhere('healthcard_id', 'like', $like)
+                    ->orWhere('employee', 'like', $like)->orWhere('place_work', 'like', $like));
             })
-            ->orderByDesc('issued_at')->orderByDesc('id');
+            ->orderByDesc('created_at')->orderByDesc('healthcard_id');
 
         if (($f['per_page'] ?? null) === 'all') {
             return response()->json(['data' => $query->limit(2000)->get()]);
@@ -67,17 +66,16 @@ class HealthCardController extends Controller
         $receipt = $this->takeReceipt($d);
         $year = now()->year;
 
-        if (! empty($d['entity_no']) && HealthCardService::findThisYear(null, $d['entity_no'], $year)) {
+        if (! empty($d['entity_no']) && HealthCardService::findThisYear($d['entity_no'], $year)) {
             abort(422, "{$d['full_name']} already has a health certificate for {$year}.");
         }
 
         $card = DB::transaction(function () use ($d, $year, $address, $receipt) {
             $establishment = ! empty($d['establishment_id']) ? Establishment::find($d['establishment_id']) : null;
-            $employee = null;
 
             // A card for a registered establishment also puts the person on that establishment's employee list.
             if ($establishment && ! empty($d['entity_no'])) {
-                $employee = $establishment->employees()->updateOrCreate(
+                $establishment->employees()->updateOrCreate(
                     ['entity_no' => $d['entity_no']],
                     ['full_name' => $d['full_name'], 'occupation' => $d['occupation'] ?? null]
                 );
@@ -85,17 +83,15 @@ class HealthCardController extends Controller
 
             $card = HealthCard::create([
                 'hc_no' => DocumentNumber::healthCard($year),
-                'year' => $year,
                 'issued_at' => now()->toDateString(),
                 'expires_at' => now()->endOfYear()->toDateString(),
-                'employee_id' => $employee?->id,
                 // Typed or picked address; left empty it is copied from the establishment.
                 'work_address' => $address ?: ($establishment ? array_filter([
                     'street' => $establishment->street, 'barangay' => $establishment->barangay,
                     'city' => $establishment->city, 'province' => $establishment->province,
                 ]) ?: null : null),
             ] + $d);
-            ReceiptInfo::record($card->hc_no, ReceiptInfo::OFFICIAL, $receipt['or_no'], $receipt['or_date'], $receipt['or_amount']);
+            ReceiptInfo::record($card->healthcard_id, ReceiptInfo::OFFICIAL, $receipt['or_no'], $receipt['or_date'], $receipt['or_amount']);
 
             return $card;
         });
@@ -112,7 +108,7 @@ class HealthCardController extends Controller
         $d['work_address'] = $this->takeAddress($d);
         $d['place_work'] = null; // worked out again from the address when there is one
         $healthCard->update($d);
-        ReceiptInfo::record($healthCard->hc_no, ReceiptInfo::OFFICIAL, $receipt['or_no'], $receipt['or_date'], $receipt['or_amount']);
+        ReceiptInfo::record($healthCard->healthcard_id, ReceiptInfo::OFFICIAL, $receipt['or_no'], $receipt['or_date'], $receipt['or_amount']);
 
         return response()->json(HealthCardService::document($healthCard->fresh()));
     }
@@ -160,9 +156,9 @@ class HealthCardController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'entity_no' => ['nullable', 'string', 'max:50'],
+            'entity_no' => ['nullable', 'string', 'max:15'],
             'full_name' => ['required', 'string', 'max:150'],
-            'occupation' => ['nullable', 'string', 'max:100'],
+            'occupation' => ['nullable', 'string', 'max:50'],
             'age' => ['nullable', 'integer', 'between:0,120'],
             'sex' => ['nullable', Rule::in(HealthCard::SEXES)],
             'nationality' => ['nullable', 'string', 'max:60'],

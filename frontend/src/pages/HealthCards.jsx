@@ -4,9 +4,10 @@ import { Plus, Printer, Search } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClickRow, Confirm, Empty, Input, PageHeader, Pagination, RowMenu, Select, Spinner, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
+import { Button, Card, ClickRow, Confirm, Empty, Input, PageHeader, Pagination, RowMenu, Select, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { printHealthCards } from '../lib/printActions';
+import { TableSkeleton } from '../components/Skeletons';
 
 export default function HealthCards() {
   const { meta } = useMeta();
@@ -49,7 +50,7 @@ export default function HealthCards() {
           <Select value={f.affiliation} onChange={set('affiliation')} aria-label="Establishment"><option value="">With or without establishment</option><option value="with">With an establishment</option><option value="without">No establishment</option></Select>
           <Select value={f.status} onChange={set('status')} aria-label="Status"><option value="">Any status</option><option>Active</option><option>Expiring</option><option>Expired</option></Select>
         </div>
-        {loading ? <Spinner /> : rows.length === 0 ? <Empty>No health certificates match.</Empty> : (
+        {loading ? <TableSkeleton cols={7} rows={8} lead trail /> : rows.length === 0 ? <Empty>No health certificates match.</Empty> : (
           <>
             <div className="flex justify-end border-b border-line px-4 py-2"><StatusLegend /></div>
             <table>

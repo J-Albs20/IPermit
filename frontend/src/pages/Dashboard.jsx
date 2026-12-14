@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardCheck, Plus } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
-import { Button, PageHeader, Select, Spinner, StandardBadge, StatusBadge, useToast } from '../components/ui';
+import { Button, PageHeader, Select, StandardBadge, StatusBadge, useToast } from '../components/ui';
 import { HBars, Legend, SplitBar, StackedBars } from '../components/Charts';
 import StandardScale from '../components/StandardScale';
 import { MONTHS, fmtDate } from '../lib/format';
+import { DashboardSkeleton } from '../components/Skeletons';
 
 const Section = ({ title, aside, children, className = '' }) => (
   <section className={className}>
@@ -56,7 +57,7 @@ export default function Dashboard() {
           <Select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Year" className="w-28">{(meta?.years || [year]).map((y) => <option key={y} value={y}>{y}</option>)}</Select>
           <Button variant="secondary" icon={ClipboardCheck} onClick={() => navigate('/inspections/new')}>New inspection</Button>
           <Button icon={Plus} onClick={() => navigate('/permits/new')}>New sanitary permit</Button></>} />
-      {!d ? <Spinner /> : (
+      {!d ? <DashboardSkeleton /> : (
         <div className="space-y-10">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
             <div>

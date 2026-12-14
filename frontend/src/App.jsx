@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Login from './pages/Login';
 import Shell from './components/Shell';
-import { Spinner } from './components/ui';
+import { PageSkeleton, ShellSkeleton } from './components/Skeletons';
 import { useAuth } from './context/AuthContext';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -22,9 +22,9 @@ const Personnel = lazy(() => import('./pages/Personnel'));
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return <Spinner />;
+  if (loading) return <ShellSkeleton />;
   if (!user) return <Navigate to="/login" replace />;
-  return <Shell><Suspense fallback={<Spinner />}>{children}</Suspense></Shell>;
+  return <Shell><Suspense fallback={<PageSkeleton />}>{children}</Suspense></Shell>;
 }
 
 export default function App() {

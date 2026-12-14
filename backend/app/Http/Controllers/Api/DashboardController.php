@@ -18,10 +18,10 @@ class DashboardController extends Controller
     {
         $year = (int) ($request->validate(['year' => ['nullable', 'integer', 'min:2000', 'max:2100']])['year'] ?? now()->year);
 
-        $permits = Permit::with('establishment')->whereYear('issued_at', $year)->get();
-        $inspections = Inspection::with('establishment')->completed()->whereYear('inspected_on', $year)->get();
+        $permits = Permit::with('business')->whereYear('created_at', $year)->get();
+        $inspections = Inspection::with('establishment')->completed()->whereYear('date_inspection', $year)->get();
 
-        $classOf = fn ($p) => $p->establishment?->classification;
+        $classOf = fn ($p) => $p->business?->classification;
 
         $byMonth = function ($rows, string $dateField, callable $series) {
             return collect(range(1, 12))->map(function ($m) use ($rows, $dateField, $series) {
@@ -36,8 +36,8 @@ class DashboardController extends Controller
 
         // Established before this year but not issued a permit for it yet.
         $renewPending = Establishment::query()
-            ->whereHas('permits', fn ($q) => $q->whereYear('issued_at', '<', $year))
-            ->whereDoesntHave('permits', fn ($q) => $q->whereYear('issued_at', $year))
+            ->whereHas('permits', fn ($q) => $q->whereYear('created_at', '<', $year))
+            ->whereDoesntHave('permits', fn ($q) => $q->whereYear('created_at', $year))
             ->with('latestPermit')->orderBy('business_name')->get();
 
         return response()->json([
@@ -49,23 +49,23 @@ class DashboardController extends Controller
                 'active' => $permits->where('status', 'Active')->count(),
                 'expiring' => $permits->where('status', 'Expiring')->count(),
                 'expired' => $permits->where('status', 'Expired')->count(),
-                'health_cards' => HealthCard::where('year', $year)->count(),
+                'health_cards' => HealthCard::ofYear($year)->count(),
                 'employees' => Employee::count(),
                 'inspections' => $inspections->count(),
                 'sanitary_orders' => SanitaryOrder::whereYear('processed_on', $year)->count(),
                 'not_renewed' => $renewPending->count(),
             ],
-            'permits_by_month' => $byMonth($permits, 'issued_at', fn ($r) => [
+            'permits_by_month' => $byMonth($permits, 'created_at', fn ($r) => [
                 'new' => $r->where('application_type', 'NEW')->count(),
                 'renewal' => $r->where('application_type', 'RENEWAL')->count(),
             ]),
-            'inspections_by_month' => $byMonth($inspections, 'inspected_on', fn ($r) => [
+            'inspections_by_month' => $byMonth($inspections, 'date_inspection', fn ($r) => [
                 'food' => $r->filter(fn ($i) => $i->establishment?->classification === 'food')->count(),
                 'non_food' => $r->filter(fn ($i) => $i->establishment?->classification === 'non_food')->count(),
             ]),
             'ratings' => $standards->map(fn ($s) => ['label' => $s, 'count' => $food->where('standard', $s)->count()])->values(),
             'average_rating' => $food->count() ? round($food->avg('rating')) : null,
-            'by_barangay' => $permits->groupBy(fn ($p) => $p->establishment?->barangay ?: 'No barangay')
+            'by_barangay' => $permits->groupBy(fn ($p) => $p->business?->barangay ?: 'No barangay')
                 ->map(fn ($g, $name) => [
                     'barangay' => $name,
                     'total' => $g->count(),
@@ -75,15 +75,15 @@ class DashboardController extends Controller
             'expiring_soon' => $permits->whereIn('status', ['Expiring', 'Expired'])->sortBy('expires_at')->take(8)->values()
                 ->map(fn ($p) => [
                     'establishment_id' => $p->establishment_id,
-                    'business_name' => $p->establishment?->business_name,
+                    'business_name' => $p->business?->business_name,
                     'permit_no' => $p->permit_no,
-                    'expires_at' => $p->expires_at->toDateString(),
+                    'expires_at' => $p->expires_at,
                     'status' => $p->status,
                 ]),
             'not_renewed' => $renewPending->take(8)->map(fn ($e) => [
                 'establishment_id' => $e->id,
                 'business_name' => $e->business_name,
-                'last_year' => $e->latestPermit?->issued_at?->year,
+                'last_year' => $e->latestPermit?->created_at?->year,
             ])->values(),
             'low_rated' => $food->whereIn('standard', [config('sanitary.standards')[2]['label'], config('sanitary.below_standard')])
                 ->sortBy('rating')->take(6)->values()
@@ -91,7 +91,7 @@ class DashboardController extends Controller
                     'inspection_id' => $i->id,
                     'establishment_id' => $i->establishment_id,
                     'business_name' => $i->establishment?->business_name,
-                    'inspected_on' => $i->inspected_on->toDateString(),
+                    'inspected_on' => $i->inspected_on,
                     'rating' => $i->rating,
                     'standard' => $i->standard,
                 ]),

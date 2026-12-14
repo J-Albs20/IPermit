@@ -4,10 +4,11 @@ import { Printer } from 'lucide-react';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClassBadge, Confirm, Field, Input, PageHeader, Spinner, Textarea, useToast } from '../components/ui';
+import { Button, Card, ClassBadge, Confirm, Field, Input, PageHeader, Textarea, useToast } from '../components/ui';
 import SearchSelect, { personOption, personValue } from '../components/SearchSelect';
 import { today } from '../lib/format';
 import { printOrder } from '../lib/printActions';
+import { FormSkeleton } from '../components/Skeletons';
 
 export default function SanitaryOrderForm() {
   const { id } = useParams();
@@ -79,7 +80,7 @@ export default function SanitaryOrderForm() {
     } catch (x) { setErrors(fieldErrors(x)); toast(errorMessage(x), 'error'); } finally { setBusy(false); }
   };
 
-  if (loading || !meta) return <Spinner />;
+  if (loading || !meta) return <FormSkeleton fields={6} />;
 
   return (
     <form onSubmit={save}>

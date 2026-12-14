@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
  */
 class EstablishmentController extends Controller
 {
-    private const LATEST = 'permits.issued_at = (select max(p2.issued_at) from permits p2 where p2.establishment_id = permits.establishment_id)';
+    private const LATEST = 'sanitary_permit.created_at = (select max(p2.created_at) from sanitary_permit p2 where p2.establishment = sanitary_permit.establishment)';
 
     public function index(Request $request)
     {
@@ -36,7 +36,7 @@ class EstablishmentController extends Controller
         $permits = $this->permitScope($year, $f['status'] ?? null);
 
         $query = Establishment::query()
-            ->whereIn('id', $permits->select('establishment_id'))
+            ->whereIn('entity_no', $permits->select('establishment'))
             ->when($f['classification'] ?? null, fn ($q, $v) => $q->where('classification', $v))
             ->when($f['barangay'] ?? null, fn ($q, $v) => $q->where('address->barangay', $v))
             ->when($request->boolean('has_location'), fn ($q) => $q->whereNotNull('latitude')->whereNotNull('longitude'))
@@ -45,14 +45,14 @@ class EstablishmentController extends Controller
                 $q->where(fn ($w) => $w->where('business_name', 'like', $like)
                     ->orWhere('owner_name', 'like', $like)
                     ->orWhere('entity_no', 'like', $like)
-                    ->orWhereHas('permits', fn ($p) => $p->where('permit_no', 'like', $like)));
+                    ->orWhereHas('permits', fn ($p) => $p->where('permit_id', 'like', $like)));
             })
             ->withCount('employees')
-            ->orderByDesc(Permit::select('issued_at')->whereColumn('establishment_id', 'establishments.id')->orderByDesc('issued_at')->limit(1))
+            ->orderByDesc(Permit::select('created_at')->whereColumn('establishment', 'establishments.entity_no')->orderByDesc('created_at')->limit(1))
             ->orderBy('business_name');
 
         $cardYear = $year ?? now()->year;
-        $query->withCount(['healthCards as health_cards_count' => fn ($q) => $q->where('year', $cardYear)]);
+        $query->withCount(['healthCards as health_cards_count' => fn ($q) => $q->whereYear('sanitary_healthcard.created_at', $cardYear)]);
 
         if (($f['per_page'] ?? null) === 'all') {
             $rows = $query->limit(2000)->get();
@@ -75,17 +75,13 @@ class EstablishmentController extends Controller
             'inspections' => fn ($q) => $q->withCount('items')->with('inspector'),
             'sanitaryOrders',
         ]);
-        $establishment->loadCount(['healthCards as health_cards_count' => fn ($q) => $q->where('year', now()->year)]);
+        $establishment->loadCount(['healthCards as health_cards_count' => fn ($q) => $q->whereYear('sanitary_healthcard.created_at', now()->year)]);
 
         // Which employees already hold this year's health certificate (their own, or one issued by entity number).
-        $cards = HealthCard::query()->where('year', now()->year)
-            ->where(fn ($q) => $q->whereIn('employee_id', $establishment->employees->pluck('id'))
-                ->orWhereIn('entity_no', $establishment->employees->pluck('entity_no')))
+        $cards = HealthCard::query()->ofYear(now()->year)
+            ->whereIn('employee', $establishment->employees->pluck('entity_no'))
             ->get();
-        $establishment->employees->each(fn ($e) => $e->setAttribute(
-            'health_card',
-            $cards->firstWhere('employee_id', $e->id) ?? $cards->firstWhere('entity_no', $e->entity_no)
-        ));
+        $establishment->employees->each(fn ($e) => $e->setAttribute('health_card', $cards->firstWhere('entity_no', $e->entity_no)));
         $establishment->setAttribute('permit', $establishment->permits->first());
 
         return response()->json($establishment);
@@ -176,7 +172,7 @@ class EstablishmentController extends Controller
     private function employeeRules(Request $request): array
     {
         return $request->validate([
-            'entity_no' => ['required', 'string', 'max:50'],
+            'entity_no' => ['required', 'string', 'max:15'],
             'full_name' => ['required', 'string', 'max:150'],
             'occupation' => ['nullable', 'string', 'max:100'],
             'employment_status' => ['nullable', 'string', 'max:50'],
@@ -191,25 +187,24 @@ class EstablishmentController extends Controller
         $window = now()->addDays(config('sanitary.expiring_days'))->toDateString();
 
         return Permit::query()
-            ->when($year, fn ($q) => $q->whereYear('issued_at', $year), fn ($q) => $q->whereRaw(self::LATEST))
-            ->when($status === 'Expired', fn ($q) => $q->where('expires_at', '<', $today))
-            ->when($status === 'Expiring', fn ($q) => $q->whereBetween('expires_at', [$today, $window]))
-            ->when($status === 'Active', fn ($q) => $q->where('expires_at', '>', $window));
+            ->when($year, fn ($q) => $q->whereYear('created_at', $year), fn ($q) => $q->whereRaw(self::LATEST))
+            ->when($status === 'Expired', fn ($q) => $q->where('date_expiration', '<', $today))
+            ->when($status === 'Expiring', fn ($q) => $q->whereBetween('date_expiration', [$today, $window]))
+            ->when($status === 'Active', fn ($q) => $q->where('date_expiration', '>', $window));
     }
 
     /** Puts one permit on each establishment as `permit`. */
     private function attachPermits($establishments, ?int $year): void
     {
-        $ids = $establishments->pluck('id');
         $permits = Permit::query()
-            ->whereIn('establishment_id', $ids)
-            ->when($year, fn ($q) => $q->whereYear('issued_at', $year))
+            ->whereIn('establishment', $establishments->pluck('entity_no'))
+            ->when($year, fn ($q) => $q->whereYear('created_at', $year))
             ->with(['inspector', 'physician'])
-            ->orderByDesc('issued_at')->orderByDesc('id')
+            ->orderByDesc('created_at')->orderByDesc('permit_id')
             ->get()
-            ->unique('establishment_id')
-            ->keyBy('establishment_id');
+            ->unique('establishment')
+            ->keyBy('establishment');
 
-        $establishments->each(fn ($e) => $e->setAttribute('permit', $permits->get($e->id)));
+        $establishments->each(fn ($e) => $e->setAttribute('permit', $permits->get($e->entity_no)));
     }
 }

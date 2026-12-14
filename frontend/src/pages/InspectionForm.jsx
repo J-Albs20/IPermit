@@ -4,10 +4,11 @@ import { Minus, Plus } from 'lucide-react';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
-import { Button, Card, ClassBadge, Confirm, Field, Input, PageHeader, Select, Spinner, StandardBadge, Textarea, useToast } from '../components/ui';
+import { Button, Card, ClassBadge, Confirm, Field, Input, PageHeader, Select, StandardBadge, Textarea, useToast } from '../components/ui';
 import SearchSelect, { personOption, personValue } from '../components/SearchSelect';
 import StandardScale from '../components/StandardScale';
 import { today } from '../lib/format';
+import { FormSkeleton } from '../components/Skeletons';
 
 const standardFor = (rating, meta) => (meta.standards.find((s) => rating >= s.min) || { label: meta.below_standard }).label;
 
@@ -22,7 +23,7 @@ export default function InspectionForm() {
 
   const [est, setEst] = useState(null);
   const [people, setPeople] = useState([]);
-  const [f, setF] = useState({ inspected_on: today(), personnel_count: 0, certificate_count: 0, expires_on: '', violations: '', measurement: '' });
+  const [f, setF] = useState({ inspected_on: today(), personnel_count: 0, certificate_count: 0, violations: '', assessment: '', measurement: '' });
   const [inspector, setInspector] = useState(null);
   const [aides, setAides] = useState([]);
   const [rows, setRows] = useState([]); // { item_no, assessment, corrective_measure }
@@ -35,7 +36,7 @@ export default function InspectionForm() {
 
   const adopt = (e) => {
     setEst(e);
-    if (e && !editing) setF((x) => ({ ...x, personnel_count: e.employees_count ?? 0, certificate_count: e.health_cards_count ?? 0, expires_on: meta?.year_end || '' }));
+    if (e && !editing) setF((x) => ({ ...x, personnel_count: e.employees_count ?? 0, certificate_count: e.health_cards_count ?? 0 }));
   };
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export default function InspectionForm() {
     if (editing) {
       api.get(`/inspections/${id}`).then(({ data: i }) => {
         setEst({ ...i.establishment, id: i.establishment_id });
-        setF({ inspected_on: i.inspected_on, personnel_count: i.personnel_count, certificate_count: i.certificate_count, expires_on: i.expires_on || '', violations: i.violations || '', measurement: i.measurement || '' });
+        setF({ inspected_on: i.inspected_on, personnel_count: i.personnel_count, certificate_count: i.certificate_count, violations: i.violations || '', assessment: i.assessment || '', measurement: i.measurement || '' });
         setInspector(i.inspector); setAides(i.aides);
         setRows(i.items.map((x) => ({ item_no: x.item_no, assessment: x.assessment || '', corrective_measure: x.corrective_measure || '' })));
       }).catch((x) => toast(errorMessage(x), 'error')).finally(() => setLoading(false));
@@ -70,7 +71,7 @@ export default function InspectionForm() {
     e.preventDefault();
     setBusy(true); setErrors({});
     const payload = {
-      establishment_id: est?.id, ...f, expires_on: f.expires_on || null, inspector_id: inspector?.id, aide_ids: aides.map((a) => a.id),
+      establishment_id: est?.id, ...f, inspector_id: inspector?.id, aide_ids: aides.map((a) => a.id),
       items: food ? rows.filter((r) => r.item_no).map((r) => ({ ...r, item_no: Number(r.item_no) })) : [],
     };
     try {
@@ -79,7 +80,7 @@ export default function InspectionForm() {
     } catch (x) { setErrors(fieldErrors(x)); toast(errorMessage(x), 'error'); } finally { setBusy(false); }
   };
 
-  if (loading || !meta) return <Spinner />;
+  if (loading || !meta) return <FormSkeleton fields={8} />;
   const err = (k) => errors[k];
 
   return (
@@ -104,8 +105,8 @@ export default function InspectionForm() {
           <Field label="Sanitary aides (up to 4)" error={err('aide_ids')}>
             <SearchSelect multiple max={4} value={aides} onChange={setAides} options={people.filter((p) => p.role === 'aide')} renderOption={personOption} renderValue={personValue} placeholder="Select aides" /></Field>
           <Field label="Date of inspection" required error={err('inspected_on')}><Input type="date" value={f.inspected_on} onChange={set('inspected_on')} /></Field>
-          <Field label="Date exp." error={err('expires_on')}><Input type="date" value={f.expires_on} onChange={set('expires_on')} /></Field>
           <Field label="Violation/s" className="md:col-span-2" error={err('violations')}><Textarea value={f.violations} onChange={set('violations')} /></Field>
+          <Field label="Assessment" className="md:col-span-2" error={err('assessment')}><Textarea value={f.assessment} onChange={set('assessment')} /></Field>
           <Field label="Measurement" className="md:col-span-2" error={err('measurement')}><Textarea value={f.measurement} onChange={set('measurement')} /></Field>
         </div>
       </Card>

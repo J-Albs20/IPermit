@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { Button, Card, ClickRow, Confirm, Empty, Field, Input, Modal, PageHeader, RowMenu, Select, Spinner, Td, Th, useToast } from '../components/ui';
+import { Button, Card, ClickRow, Confirm, Empty, Field, Input, Modal, PageHeader, RowMenu, Select, Td, Th, useToast } from '../components/ui';
+import { TableSkeleton } from '../components/Skeletons';
 
 const ROLE = { inspector: 'Sanitary inspector', aide: 'Sanitation aide', physician: 'Physician' };
 
@@ -20,7 +21,7 @@ export default function Personnel() {
       <PageHeader title="Personnel" subtitle="The inspectors, sanitation aides and physician offered in the permit, inspection and order forms."
         actions={isAdmin && <Button icon={Plus} onClick={() => setModal({ edit: { full_name: '', entity_no: '', position: '', role: 'inspector', is_head: false } })}>Add personnel</Button>} />
       <Card bodyClass="p-0">
-        {!rows ? <Spinner /> : rows.length === 0 ? <Empty>No personnel yet.</Empty> : (
+        {!rows ? <TableSkeleton cols={6} rows={6} trail /> : rows.length === 0 ? <Empty>No personnel yet.</Empty> : (
           <table>
             <thead><tr><Th className="w-[140px] hidden md:table-cell">Entity no.</Th><Th>Full name</Th><Th className="hidden sm:table-cell">Position</Th><Th className="w-[170px]">Role</Th><Th className="w-[80px] hidden md:table-cell">Head</Th><Th className="hidden lg:table-cell">Mobile app login</Th>{isAdmin && <Th className="w-12"><span className="sr-only">Actions</span></Th>}</tr></thead>
             <tbody>{rows.map((p) => {
