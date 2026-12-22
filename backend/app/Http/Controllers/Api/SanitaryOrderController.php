@@ -48,6 +48,7 @@ class SanitaryOrderController extends Controller
             $order = SanitaryOrder::create($this->fields($d) + [
                 // 1st, 2nd, 3rd ... sanitary order of this business
                 'sequence' => SanitaryOrder::where('establishment_id', $d['establishment_id'])->count() + 1,
+                'created_by' => request()->user()?->entity_no,   // who made it, for the account activity
             ]);
             $order->personnel()->sync($d['personnel_ids'] ?? []);
 

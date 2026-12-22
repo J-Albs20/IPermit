@@ -36,8 +36,9 @@ class MobileInspectionResource extends JsonResource
             'sanitary_permit_no' => $permit?->permit_no,
             'application_type' => $permit ? strtolower($permit->application_type) : null,
             'inspection_type' => null,
-            'personnel_count' => $i->personnel_count,
-            'health_certificates' => $i->certificate_count,
+            // Until it is submitted the counts follow the establishment as it is today; afterwards they are what was recorded.
+            'personnel_count' => ($done || ! $est) ? $i->personnel_count : $est->employees()->count(),
+            'health_certificates' => ($done || ! $est) ? $i->certificate_count : $est->certifiedEmployeeCount(),
             'demerit_points' => $done && $food ? $i->demerit_total : null,
             'rating' => $done && $food ? $i->rating : null,
             'standard' => $done && $food ? $i->standard : null,
@@ -54,6 +55,7 @@ class MobileInspectionResource extends JsonResource
                 'type' => $est->classification,           // food | non_food
                 'nature_of_business' => $est->nature_of_business,
                 'personnel_count' => $est->employees_count ?? $est->employees()->count(),
+                'photo_url' => $est->photo_url,
             ] : null,
             'photos' => $i->relationLoaded('photos') ? $i->photos->pluck('url')->values() : [],
         ];

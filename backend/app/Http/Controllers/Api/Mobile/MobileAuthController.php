@@ -24,6 +24,9 @@ class MobileAuthController extends Controller
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => ['The provided credentials are incorrect.']]);
         }
+        if (($user->is_active ?? true) === false) {
+            return response()->json(['message' => 'This account is disabled. Ask the office.'], 403);
+        }
         if ($user->role !== 'inspector') {
             return response()->json(['message' => 'This app is for inspectors only.'], 403);
         }

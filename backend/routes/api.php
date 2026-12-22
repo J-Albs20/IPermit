@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AccountController;
+use App\Http\Controllers\Api\Admin\ActivityController;
+use App\Http\Controllers\Api\Admin\AdminOverviewController;
+use App\Http\Controllers\Api\Admin\DocumentFormatController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\EstablishmentController;
@@ -12,6 +16,7 @@ use App\Http\Controllers\Api\PrintController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SanitaryOrderController;
 use App\Http\Controllers\Api\Mobile\MobileAuthController;
+use App\Http\Controllers\Api\Mobile\MobileEstablishmentController;
 use App\Http\Controllers\Api\Mobile\MobileInspectionController;
 use App\Http\Controllers\Api\Mobile\MobileStaffController;
 use App\Http\Controllers\Api\ScimsController;
@@ -28,8 +33,12 @@ Route::middleware(['auth:sanctum', 'role:inspector'])->group(function () {
     Route::post('/mobile/logout', [MobileAuthController::class, 'logout']);
 
     Route::prefix('inspector')->group(function () {
+        Route::get('/establishments', [MobileEstablishmentController::class, 'index']);
         Route::get('/inspections', [MobileInspectionController::class, 'index']);
+        Route::post('/inspections', [MobileInspectionController::class, 'claim']);
         Route::get('/inspections/{id}', [MobileInspectionController::class, 'show'])->where('id', 'IS-[0-9]{4}-[0-9]{6}');
+        Route::post('/inspections/{id}/pin', [MobileInspectionController::class, 'pin'])->where('id', 'IS-[0-9]{4}-[0-9]{6}');
+        Route::post('/inspections/{id}/establishment-photo', [MobileInspectionController::class, 'establishmentPhoto'])->where('id', 'IS-[0-9]{4}-[0-9]{6}');
         Route::post('/inspections/{id}/submit', [MobileInspectionController::class, 'submit'])->where('id', 'IS-[0-9]{4}-[0-9]{6}');
         Route::get('/staff', [MobileStaffController::class, 'index']);
     });
@@ -93,5 +102,20 @@ Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
         Route::post('personnel', [PersonnelController::class, 'store']);
         Route::put('personnel/{personnel}', [PersonnelController::class, 'update']);
         Route::delete('personnel/{personnel}', [PersonnelController::class, 'destroy']);
+
+        // Administration: the dashboard numbers and every account (office and inspector)
+        Route::get('admin/overview', AdminOverviewController::class);
+        Route::get('admin/accounts', [AccountController::class, 'index']);
+        Route::post('admin/accounts', [AccountController::class, 'store']);
+        Route::put('admin/accounts/{user}', [AccountController::class, 'update']);
+        Route::delete('admin/accounts/{user}', [AccountController::class, 'destroy']);
+
+        // Which account added which documents, and when
+        Route::get('admin/activity', [ActivityController::class, 'index']);
+        Route::get('admin/activity/{user}', [ActivityController::class, 'show']);
+
+        // The wording and options of the printed documents
+        Route::put('admin/document-formats/{key}', [DocumentFormatController::class, 'update']);
+        Route::delete('admin/document-formats/{key}', [DocumentFormatController::class, 'destroy']);
     });
 });

@@ -26,6 +26,10 @@ class EnsureUserHasRole
             ], 403);
         }
 
+        if (($user->is_active ?? true) === false) {   // only an account the administrator disabled
+            return response()->json(['message' => 'This account is disabled. Ask the administrator.'], 403);
+        }
+
         return $next($request);
     }
 }

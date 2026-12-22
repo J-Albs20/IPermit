@@ -29,6 +29,14 @@ class AuthController extends Controller
             ]);
         }
 
+        if ((Auth::user()->is_active ?? true) === false) {
+            Auth::guard('web')->logout();
+
+            throw ValidationException::withMessages([
+                'email' => ['This account is disabled. Ask the administrator.'],
+            ]);
+        }
+
         // Inspector accounts are for the mobile app only.
         if (Auth::user()->role === 'inspector') {
             Auth::guard('web')->logout();

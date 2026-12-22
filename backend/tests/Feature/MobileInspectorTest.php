@@ -140,7 +140,12 @@ class MobileInspectorTest extends TestCase
     {
         $mine = $this->pending($this->food);
         $this->pending($this->nonFood, $this->other);
-        HealthCard::create(['hc_no' => 'HC-1', 'establishment_id' => $this->food->id, 'year' => now()->year, 'issued_at' => now(), 'expires_at' => now()->endOfYear(), 'full_name' => 'A']);
+        // the count is how many of the establishment's personnel hold a valid certificate: a person counts once,
+        // an expired card does not count, and a card of someone who is not on the employee list does not count
+        HealthCard::create(['hc_no' => 'HC-1', 'establishment_id' => $this->food->id, 'entity_no' => 'F1a', 'issued_at' => now(), 'expires_at' => now()->endOfYear(), 'full_name' => 'A']);
+        HealthCard::create(['hc_no' => 'HC-2', 'establishment_id' => $this->food->id, 'entity_no' => 'F1a', 'issued_at' => now(), 'expires_at' => now()->endOfYear(), 'full_name' => 'A']);
+        HealthCard::create(['hc_no' => 'HC-3', 'establishment_id' => $this->food->id, 'entity_no' => 'F1b', 'issued_at' => now()->subYears(2), 'expires_at' => now()->subYear(), 'full_name' => 'B']);
+        HealthCard::create(['hc_no' => 'HC-4', 'entity_no' => 'NOTME', 'issued_at' => now(), 'expires_at' => now()->endOfYear(), 'full_name' => 'Z']);
 
         $res = $this->asInspector()->getJson('/api/inspector/inspections')->assertOk();
         $this->assertCount(1, $res->json('data'));
@@ -362,5 +367,126 @@ class MobileInspectorTest extends TestCase
         $rows = $this->office()->getJson('/api/personnel?role=inspector')->assertOk()->json('data');
         $this->assertSame('ray@cho.ph', collect($rows)->firstWhere('id', $this->me->id)['account']['email']);
         $this->assertNull(collect($rows)->firstWhere('id', $this->other->id)['account']);
+    }
+
+    // ---------------- choosing an establishment (nothing assigned beforehand) ----------------
+
+    public function test_an_inspector_lists_establishments_and_picks_one_without_being_assigned(): void
+    {
+        $list = $this->asInspector()->getJson('/api/inspector/establishments')->assertOk();
+        $this->assertEqualsCanonicalizing(['Lola Nena Eatery', 'Rizal Hardware'], collect($list->json('data'))->pluck('name')->all());
+        $this->asInspector()->getJson('/api/inspector/establishments?q=hardware')->assertOk()->assertJsonCount(1, 'data');
+
+        HealthCard::create(['hc_no' => 'HC-9', 'establishment_id' => $this->food->id, 'entity_no' => 'F1c', 'issued_at' => now(), 'expires_at' => now()->endOfYear(), 'full_name' => 'C']);
+
+        $res = $this->asInspector()->postJson('/api/inspector/inspections', ['establishment_id' => $this->food->id])->assertCreated();
+        $res->assertJsonPath('data.status', 'pending')->assertJsonPath('data.establishment.id', $this->food->id)
+            ->assertJsonPath('data.personnel_count', 3)->assertJsonPath('data.health_certificates', 1);
+        $this->assertSame(1, Inspection::find($res->json('data.id'))->certificate_count);
+
+        $row = Inspection::find($res->json('data.id'));
+        $mine = Personnel::entityOf($this->me->id);
+        $this->assertSame($mine, $row->inspector_name);
+        $this->assertSame($mine, $row->created_by);
+        $this->assertNotNull($row->permit_id);
+
+        // it is now on my pending list, and picking the same establishment again gives the same inspection
+        $this->asInspector()->getJson('/api/inspector/inspections?status=pending')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $row->id);
+        $again = $this->asInspector()->postJson('/api/inspector/inspections', ['establishment_id' => $this->food->id])->assertOk();
+        $this->assertSame($row->id, $again->json('data.id'));
+        $this->assertSame(1, Inspection::count());
+
+        $food = collect($this->asInspector()->getJson('/api/inspector/establishments')->json('data'))->firstWhere('id', $this->food->id);
+        $this->assertSame($row->id, $food['open_inspection_id']);
+        $this->assertNull($food['taken_by']);
+    }
+
+    public function test_an_establishment_picked_by_one_inspector_cannot_be_picked_by_another(): void
+    {
+        $this->asInspector()->postJson('/api/inspector/inspections', ['establishment_id' => $this->food->id])->assertCreated();
+
+        $harfel = User::create(['name' => 'Harfel', 'email' => 'harfel@cho.ph', 'password' => 'secret123', 'role' => 'inspector', 'personnel_id' => $this->other->id]);
+        Sanctum::actingAs($harfel, ['inspector']);
+
+        $this->postJson('/api/inspector/inspections', ['establishment_id' => $this->food->id])->assertStatus(409);
+        $this->postJson('/api/inspector/inspections', ['establishment_id' => $this->nonFood->id])->assertCreated();
+
+        $food = collect($this->getJson('/api/inspector/establishments')->json('data'))->firstWhere('id', $this->food->id);
+        $this->assertSame('Ray Marabillo', $food['taken_by']);
+        $this->assertNull($food['open_inspection_id']);
+        $this->assertSame(2, Inspection::count());
+    }
+
+    public function test_picking_an_establishment_needs_a_real_one_and_not_a_past_date(): void
+    {
+        $this->asInspector()->postJson('/api/inspector/inspections', ['establishment_id' => 9999])->assertStatus(422)->assertJsonValidationErrors('establishment_id');
+        $this->asInspector()->postJson('/api/inspector/inspections', ['establishment_id' => $this->food->id, 'scheduled_for' => now()->subDay()->toDateString()])
+            ->assertStatus(422)->assertJsonValidationErrors('scheduled_for');
+        $this->assertSame(0, Inspection::count());
+    }
+
+    // ---------------- pinning the establishment on the map ----------------
+
+    public function test_the_inspector_pins_an_establishment_that_is_not_pinned(): void
+    {
+        $this->food->update(['latitude' => null, 'longitude' => null]);
+        $i = $this->pending($this->food);
+
+        $this->asInspector()->getJson("/api/inspector/inspections/{$i->id}")->assertOk()->assertJsonPath('data.establishment.latitude', null);
+
+        $this->asInspector()->postJson("/api/inspector/inspections/{$i->id}/pin", ['latitude' => 10.5123456, 'longitude' => 123.4123456])
+            ->assertOk()->assertJsonPath('data.establishment.latitude', 10.5123456)->assertJsonPath('data.establishment.longitude', 123.4123456);
+
+        $this->assertEqualsWithDelta(10.5123456, $this->food->fresh()->latitude, 0.0000001);
+        $this->assertEqualsWithDelta(123.4123456, $this->food->fresh()->longitude, 0.0000001);
+    }
+
+    public function test_pinning_needs_real_coordinates_my_own_pending_inspection(): void
+    {
+        $mine = $this->pending($this->food);
+        $theirs = $this->pending($this->nonFood, $this->other);
+
+        $this->asInspector()->postJson("/api/inspector/inspections/{$mine->id}/pin", ['latitude' => 120, 'longitude' => 123.4])->assertStatus(422)->assertJsonValidationErrors('latitude');
+        $this->asInspector()->postJson("/api/inspector/inspections/{$mine->id}/pin", ['latitude' => 10.5])->assertStatus(422)->assertJsonValidationErrors('longitude');
+        $this->asInspector()->postJson("/api/inspector/inspections/{$theirs->id}/pin", ['latitude' => 10.5, 'longitude' => 123.4])->assertNotFound();
+
+        $mine->update(['status' => 'completed']);
+        $this->asInspector()->postJson("/api/inspector/inspections/{$mine->id}/pin", ['latitude' => 10.5, 'longitude' => 123.4])->assertStatus(409);
+    }
+
+    // ---------------- the photo of the establishment, taken when the inspection starts ----------------
+
+    public function test_the_inspector_takes_the_photo_of_the_establishment(): void
+    {
+        $i = $this->pending($this->food);
+        $this->asInspector()->getJson("/api/inspector/inspections/{$i->id}")->assertOk()->assertJsonPath('data.establishment.photo_url', null);
+
+        $first = $this->asInspector()->post("/api/inspector/inspections/{$i->id}/establishment-photo", ['photo' => UploadedFile::fake()->image('front.jpg')], ['Accept' => 'application/json'])
+            ->assertOk();
+        $path = $this->food->fresh()->photo_path;
+        $this->assertNotNull($path);
+        Storage::disk('public')->assertExists($path);
+        $this->assertNotNull($first->json('data.establishment.photo_url'));
+
+        // the office list and map read the same photo
+        $this->assertNotNull($this->food->fresh()->photo_url);
+
+        // a retake replaces the earlier photo
+        $this->asInspector()->post("/api/inspector/inspections/{$i->id}/establishment-photo", ['photo' => UploadedFile::fake()->image('again.jpg')], ['Accept' => 'application/json'])->assertOk();
+        Storage::disk('public')->assertMissing($path);
+        Storage::disk('public')->assertExists($this->food->fresh()->photo_path);
+    }
+
+    public function test_the_establishment_photo_must_be_an_image_of_my_own_pending_inspection(): void
+    {
+        $mine = $this->pending($this->food);
+        $theirs = $this->pending($this->nonFood, $this->other);
+        $headers = ['Accept' => 'application/json'];
+
+        $this->asInspector()->post("/api/inspector/inspections/{$mine->id}/establishment-photo", ['photo' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')], $headers)->assertStatus(422)->assertJsonValidationErrors('photo');
+        $this->asInspector()->post("/api/inspector/inspections/{$theirs->id}/establishment-photo", ['photo' => UploadedFile::fake()->image('x.jpg')], $headers)->assertNotFound();
+
+        $mine->update(['status' => 'completed']);
+        $this->asInspector()->post("/api/inspector/inspections/{$mine->id}/establishment-photo", ['photo' => UploadedFile::fake()->image('x.jpg')], $headers)->assertStatus(409);
     }
 }

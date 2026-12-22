@@ -74,13 +74,13 @@ export default function Dashboard() {
               </dl>
             </div>
 
-            <Section title="Needs attention">
-              <div className="rounded-md border border-line bg-card p-4">
-                <Worklist title="Expiring or expired" empty="Nothing to follow up." rows={d.expiring_soon.map((p) => <Item key={p.permit_no} to={`/permits/${p.establishment_id}`} name={p.business_name} meta={`${p.permit_no}, ${p.status === 'Expired' ? 'expired' : 'expires'} ${fmtDate(p.expires_at)}`} right={<StatusBadge status={p.status} />} />)} />
-                <Worklist title={`Not yet renewed for ${d.year}`} empty="Every establishment is renewed." rows={d.not_renewed.map((p) => <Item key={p.establishment_id} to={`/permits/${p.establishment_id}`} name={p.business_name} meta={`Last permit ${p.last_year}`} right={<Link to="/permits/new" className="text-[13px] font-semibold text-brand hover:underline">Renew</Link>} />)} />
-                <Worklist title="Lowest inspection ratings" empty="No low ratings." rows={d.low_rated.map((i) => <Item key={i.inspection_id} to={`/inspections/${i.inspection_id}/edit`} name={i.business_name} meta={`Inspected ${fmtDate(i.inspected_on)}`} right={<StandardBadge standard={i.standard} rating={i.rating} />} />)} />
-              </div>
-            </Section>
+           <Section title="Needs attention">
+            <div className="max-h-[480px] overflow-y-auto rounded-md border border-line bg-card p-4">
+              <Worklist title="Expiring or expired" empty="Nothing to follow up." rows={d.expiring_soon.map((p) => <Item key={p.permit_no} to={`/permits/${p.establishment_id}`} name={p.business_name} meta={`${p.permit_no}, ${p.status === 'Expired' ? 'expired' : 'expires'} ${fmtDate(p.expires_at)}`} right={<StatusBadge status={p.status} />} />)} />
+              <Worklist title={`Not yet renewed for ${d.year}`} empty="Every establishment is renewed." rows={d.not_renewed.map((p) => <Item key={p.establishment_id} to={`/permits/${p.establishment_id}`} name={p.business_name} meta={`Last permit ${p.last_year}`} right={<Link to="/permits/new" className="text-[13px] font-semibold text-brand hover:underline">Renew</Link>} />)} />
+              <Worklist title="Lowest inspection ratings" empty="No low ratings." rows={d.low_rated.map((i) => <Item key={i.inspection_id} to={`/inspections/${i.inspection_id}/edit`} name={i.business_name} meta={`Inspected ${fmtDate(i.inspected_on)}`} right={<StandardBadge standard={i.standard} rating={i.rating} />} />)} />
+            </div>
+          </Section>
           </div>
 
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">

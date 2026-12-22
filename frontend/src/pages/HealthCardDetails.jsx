@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Pencil, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
 import { Button, Card, ClickRow, Confirm, Empty, StatusBadge, StatusDot, Td, Th, useToast } from '../components/ui';
+import PrintMenu from '../components/PrintMenu';
 import { buildDocument, healthCardPreview } from '../lib/print';
 import { printHealthCards } from '../lib/printActions';
 import { fmtDate } from '../lib/format';
@@ -67,7 +68,7 @@ export default function HealthCardDetails() {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={Pencil} onClick={() => navigate(`/health-cards/${id}/edit`)}>Edit</Button>
             {isAdmin && <Button variant="danger" icon={Trash2} onClick={() => setConfirmDelete(true)}>Delete</Button>}
-            <Button icon={Printer} onClick={() => printHealthCards(toast, meta, { cardIds: [doc.card.id] })}>Print</Button>
+            <PrintMenu onPrint={(side) => printHealthCards(toast, meta, { cardIds: [doc.card.id], side })} />
           </div>
         </div>
       </div>
@@ -82,6 +83,7 @@ export default function HealthCardDetails() {
       {tab === 'Certificate' && (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
           <Card title="Information">
+            {p.photo && <img src={p.photo} alt="ID photo" className="mb-4 h-28 w-28 rounded-md border border-line object-cover" />}
             <dl>
               <Row label="Reg. no.">{doc.card.hc_no}</Row>
               <Row label="Name">{p.full_name}</Row>

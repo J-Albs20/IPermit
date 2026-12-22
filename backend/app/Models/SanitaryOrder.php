@@ -8,7 +8,7 @@ class SanitaryOrder extends Model
 {
     protected $fillable = [
         'establishment_id', 'inspection_id', 'sequence', 'inspected_on', 'reinspected_on', 'processed_on',
-        'violations_noted', 'order_text', 'head_inspector_id', 'physician_id',
+        'violations_noted', 'order_text', 'head_inspector_id', 'physician_id', 'created_by',
     ];
 
     protected function casts(): array

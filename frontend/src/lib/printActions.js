@@ -1,5 +1,5 @@
 import api, { errorMessage } from './api';
-import { healthCardsPages, inspectionFormPage, inspectionLogPage, openPrintWindow, permitPage, printInto, sanitaryOrderPage, logbookPages } from './print';
+import { HEALTH_CARD_PAGE, healthCardsPages, inspectionFormPage, inspectionLogPage, openPrintWindow, permitPage, printInto, sanitaryOrderPage, logbookPages } from './print';
 
 /** Each action opens the print window straight away (click context), loads data, then prints. */
 async function run(toast, title, build, opts) {
@@ -26,12 +26,13 @@ export const printPermits = (toast, meta, establishmentIds, year) =>
   });
 
 /** Health cards: pass establishment ids (all their employees) or employee ids. Cards are created if needed. */
-export const printHealthCards = (toast, meta, { establishmentIds, employeeIds, cardIds }) =>
+/** side: 'front' (default) | 'back' | 'both' (front then back of each, for a duplex printer). */
+export const printHealthCards = (toast, meta, { establishmentIds, employeeIds, cardIds, side = 'front' }) =>
   run(toast, 'Health Cards', async () => {
     const { data } = await api.post('/print/health-cards', { establishment_ids: establishmentIds, employee_ids: employeeIds, card_ids: cardIds });
     if (!data.data.length) throw { response: { data: { message: 'There are no health certificates to print.' } } };
-    return healthCardsPages(data.data, meta.office);
-  });
+    return healthCardsPages(data.data, meta.office, side);
+  }, { page: HEALTH_CARD_PAGE });
 
 export const printInspectionForm = (toast, meta, inspection) => run(toast, 'Sanitary Inspection', async () => inspectionFormPage(inspection, meta));
 

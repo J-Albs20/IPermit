@@ -275,6 +275,29 @@ class SanitaryApiTest extends TestCase
         $this->staff()->postJson('/api/sanitary-orders', ['personnel_ids' => $many] + $payload())->assertStatus(422)->assertJsonValidationErrors(['personnel_ids']);
     }
 
+    public function test_a_sanitary_order_follows_one_of_the_printed_forms(): void
+    {
+        $est = Establishment::create(['entity_no' => 'P2', 'business_name' => 'Purisima Farm', 'classification' => 'non_food']);
+        $payload = fn (array $over = []) => $over + [
+            'establishment_id' => $est->id, 'inspected_on' => '2026-03-01', 'processed_on' => '2026-03-31',
+            'violations_noted' => 'No business permit.', 'order_text' => 'Transfer within 15 days.',
+        ];
+
+        // no form given: the general one
+        $first = $this->staff()->postJson('/api/sanitary-orders', $payload())->assertCreated()->assertJsonPath('order_type', 'general')->assertJsonPath('previous_processed_on', null);
+
+        $second = $this->staff()->postJson('/api/sanitary-orders', $payload(['order_type' => 'piggery_poultry', 'processed_on' => '2026-04-24']))
+            ->assertCreated()->assertJsonPath('order_type', 'piggery_poultry')->assertJsonPath('sequence', 2)->assertJsonPath('previous_processed_on', '2026-03-31');
+
+        $this->staff()->postJson('/api/sanitary-orders', $payload(['order_type' => 'nonsense']))->assertStatus(422)->assertJsonValidationErrors('order_type');
+
+        // editing without a form keeps it; the list and the single order both carry the previous date for printing
+        $this->staff()->putJson('/api/sanitary-orders/'.$second->json('id'), $payload(['processed_on' => '2026-04-25']))->assertOk()->assertJsonPath('order_type', 'piggery_poultry');
+        $this->staff()->putJson('/api/sanitary-orders/'.$second->json('id'), $payload(['order_type' => 'water_refilling']))->assertOk()->assertJsonPath('order_type', 'water_refilling');
+        $this->staff()->getJson('/api/sanitary-orders/'.$second->json('id'))->assertOk()->assertJsonPath('previous_processed_on', '2026-03-31');
+        $this->staff()->getJson('/api/sanitary-orders')->assertOk()->assertJsonPath('data.0.previous_processed_on', '2026-03-31');
+    }
+
     public function test_dashboard_and_summary_report(): void
     {
         $this->staff()->postJson('/api/permits', $this->newPermitPayload())->assertCreated();

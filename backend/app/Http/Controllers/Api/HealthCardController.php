@@ -162,6 +162,19 @@ class HealthCardController extends Controller
             'age' => ['nullable', 'integer', 'between:0,120'],
             'sex' => ['nullable', Rule::in(HealthCard::SEXES)],
             'nationality' => ['nullable', 'string', 'max:60'],
+            // 1x1 ID photo as a data URL (taken with the camera or uploaded). Left out = unchanged, null = removed.
+            'photo' => ['nullable', 'string', 'max:600000', function ($attribute, $value, $fail) {
+                if ($value === null || $value === '') {
+                    return;
+                }
+                if (! preg_match('#^data:image/(jpeg|png|webp);base64,#', $value, $m)) {
+                    return $fail('The photo must be a JPEG, PNG or WebP image.');
+                }
+                $binary = base64_decode(substr($value, strlen($m[0])), true);
+                if ($binary === false || @getimagesizefromstring($binary) === false) {
+                    $fail('The photo is not a valid image.');
+                }
+            }],
             'or_no' => ['nullable', 'string', 'max:11'],
             'or_date' => ['nullable', 'required_with:or_no', 'date'],
             'or_amount' => ['nullable', 'numeric', 'min:0'],

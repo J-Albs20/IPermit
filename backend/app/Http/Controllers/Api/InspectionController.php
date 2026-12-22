@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Establishment;
-use App\Models\HealthCard;
 use App\Models\Inspection;
 use App\Models\User;
 use App\Services\InspectionScorer;
@@ -87,7 +86,7 @@ class InspectionController extends Controller
             'inspected_on' => $d['scheduled_for'],       // the planned date, until the inspector submits the real one
             // The inspector sees these as the starting values on the phone.
             'personnel_count' => Establishment::withCount('employees')->find($d['establishment_id'])->employees_count,
-            'certificate_count' => HealthCard::ofEstablishment((int) $d['establishment_id'])->ofYear(now()->year)->count(),
+            'certificate_count' => Establishment::findOrFail((int) $d['establishment_id'])->certifiedEmployeeCount(),
         ]);
 
         return response()->json($inspection->load(self::WITH), 201);

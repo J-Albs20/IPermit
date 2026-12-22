@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, MoreVertical, X, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, MoreVertical, X, XCircle } from 'lucide-react';
 import { CLASSIFICATION_LABEL } from '../lib/format';
 import { ScaleMini } from './StandardScale';
 
@@ -8,28 +8,44 @@ const cx = (...c) => c.filter(Boolean).join(' ');
 
 /* ------------------------------ Buttons ------------------------------ */
 
+// One button for the whole app. variant: primary | secondary | danger | ghost. size: sm | md | lg.
 const BTN = {
-  primary: 'bg-brand text-white hover:bg-brand-dark disabled:bg-brand/45',
-  secondary: 'border border-line bg-card text-ink hover:border-ink/40 disabled:text-muted disabled:hover:border-line',
-  danger: 'border border-red/30 bg-card text-red hover:bg-red-bg disabled:opacity-50',
-  ghost: 'text-brand hover:bg-brand-light',
+  primary: 'bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(8,76,97,0.35)] hover:bg-brand-dark active:bg-brand-dark disabled:bg-brand/40 disabled:shadow-none',
+  secondary: 'border border-line bg-card text-ink shadow-[0_1px_1px_rgba(16,33,46,0.06)] hover:border-ink/35 hover:bg-bg active:bg-line/40 disabled:border-line disabled:bg-bg disabled:text-muted/70 disabled:shadow-none',
+  danger: 'border border-red/35 bg-card text-red hover:border-red hover:bg-red hover:text-white active:bg-red active:text-white disabled:opacity-50 disabled:hover:border-red/35 disabled:hover:bg-card disabled:hover:text-red',
+  ghost: 'text-brand hover:bg-brand-light active:bg-brand-light disabled:text-muted/60 disabled:hover:bg-transparent',
+};
+const SIZES = {
+  sm: { box: 'min-h-8 px-3 text-[13px]', square: 'h-8 w-8', icon: 14 },
+  md: { box: 'min-h-10 px-4 text-[14px]', square: 'h-10 w-10', icon: 16 },
+  lg: { box: 'min-h-11 px-5 text-[15px]', square: 'h-11 w-11', icon: 18 },
 };
 
-export function Button({ variant = 'primary', size = 'md', icon: Icon, loading, className, children, ...rest }) {
+/**
+ * icon / iconRight: a lucide icon before / after the label. loading: shows a spinner and blocks clicks.
+ * With no label the button is a square icon button (give it an aria-label). fullWidth: stretches to its container.
+ */
+export function Button({ variant = 'primary', size = 'md', icon: Icon, iconRight: IconRight, loading, fullWidth, className, children, ...rest }) {
+  const sz = SIZES[size] || SIZES.md;
+  const iconOnly = children == null || children === false;
   return (
     <button
       type="button"
       {...rest}
       disabled={rest.disabled || loading}
+      aria-busy={loading || undefined}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors',
-        size === 'sm' ? 'px-2.5 py-1.5 text-[13px]' : 'px-4 py-2 text-[14px]',
+        'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-semibold tracking-[0.01em] transition-[background-color,border-color,color,box-shadow,transform] duration-150',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0',
+        iconOnly ? sz.square : sz.box,
+        fullWidth && 'w-full',
         BTN[variant],
         className
       )}
     >
-      {loading ? <Loader2 size={15} className="animate-spin" /> : Icon ? <Icon size={size === 'sm' ? 14 : 16} /> : null}
+      {loading ? <Loader2 size={sz.icon} className="animate-spin" /> : Icon ? <Icon size={sz.icon} /> : null}
       {children}
+      {IconRight && !loading ? <IconRight size={sz.icon} /> : null}
     </button>
   );
 }
@@ -41,7 +57,7 @@ const INPUT =
 
 export function Field({ label, error, hint, required, className, children }) {
   return (
-    <label className={cx('field block', className)}>
+    <label className={cx('field block', className)} data-invalid={error ? '' : undefined}>
       <span className="field-label mb-1 block text-[13.5px] font-medium text-ink">
         {label}
         {required && <span className="text-red"> *</span>}
@@ -143,7 +159,7 @@ export function Modal({ title, onClose, children, footer, wide }) {
       <div role="dialog" aria-modal="true" aria-label={title} className={cx('w-full rounded-lg bg-card shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')}>
         <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h2 className="text-[18px]">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-muted hover:bg-bg">
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-muted transition-colors hover:bg-bg hover:text-ink">
             <X size={18} />
           </button>
         </header>
@@ -203,11 +219,11 @@ export function Menu({ label, icon: Icon, items, align = 'right', variant = 'sec
 
   return (
     <div ref={ref} className="relative inline-block">
-      <Button variant={variant} size={size} icon={Icon} disabled={disabled} onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}>
+      <Button variant={variant} size={size} icon={Icon} iconRight={ChevronDown} disabled={disabled} onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}>
         {label}
       </Button>
       {open && (
-        <div role="menu" className={cx('absolute z-30 mt-1 min-w-[190px] rounded-md border border-line bg-card py-1 shadow-lg', align === 'right' ? 'right-0' : 'left-0')}>
+        <div role="menu" className={cx('absolute z-30 mt-1.5 min-w-[200px] rounded-lg border border-line bg-card p-1 shadow-lg', align === 'right' ? 'right-0' : 'left-0')}>
           {items.map((it) => (
             <button
               key={it.label}
@@ -218,7 +234,7 @@ export function Menu({ label, icon: Icon, items, align = 'right', variant = 'sec
                 setOpen(false);
                 it.onClick();
               }}
-              className="block w-full px-3.5 py-2 text-left text-[13.5px] text-ink hover:bg-bg disabled:text-muted"
+              className="block w-full rounded-md px-3 py-2 text-left text-[13.5px] text-ink hover:bg-brand-light focus:bg-brand-light focus:outline-none disabled:text-muted disabled:hover:bg-transparent"
             >
               {it.label}
             </button>
@@ -339,15 +355,15 @@ export function RowMenu({ items, label = 'Row actions' }) {
 
   return (
     <>
-      <button ref={btn} type="button" onClick={toggle} aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} className="rounded-md p-1.5 text-muted hover:bg-bg hover:text-ink">
+      <button ref={btn} type="button" onClick={toggle} aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} className="rounded-md p-1.5 text-muted transition-colors hover:bg-brand-light hover:text-brand">
         <MoreVertical size={18} />
       </button>
       {pos && createPortal(
-        <div data-rowmenu role="menu" onClick={(e) => e.stopPropagation()} style={{ position: 'fixed', zIndex: 250, ...pos }} className="min-w-[200px] rounded-md border border-line bg-card py-1 shadow-lg">
+        <div data-rowmenu role="menu" onClick={(e) => e.stopPropagation()} style={{ position: 'fixed', zIndex: 250, ...pos }} className="min-w-[210px] rounded-lg border border-line bg-card p-1 shadow-lg">
           {items.filter(Boolean).map((it) => (
             <button key={it.label} type="button" role="menuitem" disabled={it.disabled}
               onClick={() => { setPos(null); it.onClick(); }}
-              className={cx('block w-full px-3.5 py-2 text-left text-[14px] hover:bg-bg disabled:text-muted', it.danger ? 'text-red' : 'text-ink')}>
+              className={cx('block w-full rounded-md px-3 py-2 text-left text-[14px] focus:outline-none disabled:text-muted disabled:hover:bg-transparent', it.danger ? 'text-red hover:bg-red-bg focus:bg-red-bg' : 'text-ink hover:bg-brand-light focus:bg-brand-light')}>
               {it.label}
             </button>
           ))}

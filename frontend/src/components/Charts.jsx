@@ -27,6 +27,9 @@ export function StackedBars({ data, series, height = 220, ariaLabel }) {
   const y = (v) => pad.t + ih - (v / max) * ih;
   const band = iw / data.length;
   const bw = Math.min(30, band * 0.6);
+  // Show only the labels that fit: every 2nd, 3rd ... one when there are many bars (the hover text still names every bar).
+  const labelWidth = Math.max(...data.map((d) => String(d.label).length)) * 6.4 + 12;
+  const step = Math.max(1, Math.ceil(labelWidth / band));
   return (
     <svg viewBox={`0 0 ${W} ${height}`} className="w-full" role="img" aria-label={ariaLabel}>
       {[0, 1, 2, 3, 4].map((i) => (
@@ -50,7 +53,7 @@ export function StackedBars({ data, series, height = 220, ariaLabel }) {
                 </rect>
               ) : null;
             })}
-            <text x={cx} y={height - 8} textAnchor="middle" fontSize="10.5" fill="#5B6B72">{d.label}</text>
+            {i % step === 0 && <text x={cx} y={height - 8} textAnchor="middle" fontSize="10.5" fill="#5B6B72">{d.label}</text>}
           </g>
         );
       })}

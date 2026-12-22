@@ -9,8 +9,9 @@ import SearchSelect, { establishmentOption, establishmentValue, personOption, pe
 import LocationPicker from '../components/LocationPicker';
 import { fetchBarangays } from '../lib/psgc';
 import { fmtDate, today } from '../lib/format';
+import { isBlank, scrollToFirstError } from '../lib/validation';
 
-const BLANK = { entity_no: '', etracs_id: '', business_name: '', owner_name: '', nature_of_business: '', classification: '', street: '', barangay: '', city: '', province: '', latitude: null, longitude: null };
+const BLANK = { entity_no: '', etracs_id: '', business_name: '', owner_name: '', nature_of_business: '', classification: '', street: '', barangay: '', city: '', province: '', latitude: null, longitude: null, night_shift: false };
 
 export default function PermitForm() {
   const { meta, reload } = useMeta();
@@ -59,7 +60,7 @@ export default function PermitForm() {
       entity_no: item.entity_no || '', etracs_id: item.etracs_id || '', business_name: item.business_name || '', owner_name: item.owner_name || '',
       nature_of_business: item.nature_of_business || '', classification: item.classification || '',
       street: item.street || '', barangay: item.barangay || '', city: item.city || meta?.city || '', province: item.province || meta?.province || '',
-      latitude: item.latitude ?? null, longitude: item.longitude ?? null,
+      latitude: item.latitude ?? null, longitude: item.longitude ?? null, night_shift: !!item.night_shift,
     });
     setEmployees(renewal ? [] : item.employees || []);
   };
@@ -80,14 +81,42 @@ export default function PermitForm() {
     return data.results.map((r) => ({ ...r, id: r.entity_no || r.vamos_id }));
   };
 
-  const setB = (k) => (e) => setBiz((b) => ({ ...b, [k]: e.target.value }));
-  const setR = (k) => (e) => setReceipt((r) => ({ ...r, [k]: e.target.value }));
+  const clear = (...keys) => setErrors((x) => { const n = { ...x }; keys.forEach((k) => delete n[k]); return n; });
+  const setB = (k) => (e) => { setBiz((b) => ({ ...b, [k]: e.target.value })); clear(k, 'entity_no'); };
+  const setR = (k) => (e) => { setReceipt((r) => ({ ...r, [k]: e.target.value })); clear(k); };
   const err = (k) => errors[k];
   // Barangays from PSGC plus any already on file, so typing a new one is still possible.
   const barangayOptions = useMemo(() => [...new Set([...barangays, ...(meta?.address_options?.barangays || [])])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [barangays, meta]);
 
+  // Error trap: only the important parts. Nothing is sent while one of these is wrong.
+  const validate = () => {
+    const v = {};
+    if (renewal) {
+      if (!picked) v.establishment_id = 'Select the establishment to renew.';
+    } else {
+      if (!picked && !manual) v.entity_no = 'Select the juridical from SCIMS, or enter the details manually.';
+      else if (manual) {
+        if (isBlank(biz.business_name)) v.business_name = 'Enter the name of the establishment.';
+        if (isBlank(biz.entity_no)) v.entity_no = 'Enter the entity no.';
+      } else if (isBlank(biz.business_name) || isBlank(biz.entity_no)) {
+        v.entity_no = 'This record has no business name or entity no. Enter the details manually instead.';
+      }
+      if (!biz.classification) v.classification = 'Select food or non-food.';
+      if (isBlank(biz.barangay)) v.barangay = 'Enter the barangay of the establishment.';
+    }
+    if (!inspector) v.inspector_id = 'Select the sanitary inspector.';
+    if (!physician) v.physician_id = 'Select the city health officer.';
+    if (isBlank(receipt.or_no)) v.or_no = 'Enter the official receipt no.';
+    if (receipt.or_amount === '' || !(Number(receipt.or_amount) >= 0)) v.or_amount = 'Enter the receipt amount (0 or more).';
+    if (isBlank(receipt.or_date)) v.or_date = 'Enter the receipt date.';
+    else if (receipt.or_date > today()) v.or_date = 'The receipt date cannot be in the future.';
+    return v;
+  };
+
   const submit = async (e) => {
     e.preventDefault();
+    const problems = validate();
+    if (Object.keys(problems).length) { setErrors(problems); toast('Please fix the highlighted fields.', 'error'); scrollToFirstError(); return; }
     setBusy(true); setErrors({});
     const common = { application_type: appType, inspector_id: inspector?.id, physician_id: physician?.id, ...receipt };
     const payload = renewal
@@ -162,14 +191,20 @@ export default function PermitForm() {
                 <Field label="Nature of business" hint={fromSource && biz.nature_of_business ? 'From the juridical record' : undefined} error={err('nature_of_business')}>
                   <Input disabled={renewal || (fromSource && !!biz.nature_of_business)} value={biz.nature_of_business} onChange={setB('nature_of_business')} />
                 </Field>
+                <Field label="Night shift" hint={renewal ? 'Change this by editing the establishment' : 'Shown on the map and can be filtered there'}>
+                  <span className="flex items-center gap-2 py-1.5 text-[14px]">
+                    <input type="checkbox" className="h-4 w-4 accent-brand" disabled={renewal} checked={!!biz.night_shift} onChange={(e) => setBiz((b) => ({ ...b, night_shift: e.target.checked }))} />
+                    Operates at night
+                  </span>
+                </Field>
               </>
             )}
 
             <Field label="Select inspector" required error={err('inspector_id')}>
-              <SearchSelect value={inspector} onChange={setInspector} options={people.filter((p) => p.role === 'inspector')} renderOption={personOption} renderValue={personValue} placeholder="Head or regular inspector" />
+              <SearchSelect value={inspector} onChange={(p) => { setInspector(p); clear('inspector_id'); }} options={people.filter((p) => p.role === 'inspector')} renderOption={personOption} renderValue={personValue} placeholder="Head or regular inspector" />
             </Field>
             <Field label="Select physician" required error={err('physician_id')}>
-              <SearchSelect value={physician} onChange={setPhysician} options={people.filter((p) => p.role === 'physician')} renderOption={personOption} renderValue={personValue} placeholder="City health officer" />
+              <SearchSelect value={physician} onChange={(p) => { setPhysician(p); clear('physician_id'); }} options={people.filter((p) => p.role === 'physician')} renderOption={personOption} renderValue={personValue} placeholder="City health officer" />
             </Field>
           </div>
         </Card>
@@ -191,7 +226,7 @@ export default function PermitForm() {
               {['street', 'barangay', 'city', 'province'].map((k) => (
                 <AddressInput key={k} label={k[0].toUpperCase() + k.slice(1)} required={k === 'barangay'} disabled={!editable} value={biz[k]} error={err(k)}
                   options={k === 'barangay' ? barangayOptions : meta?.address_options?.[ADDRESS_OPTION_KEY[k]] || []}
-                  onChange={(v) => setBiz((b) => ({ ...b, [k]: v }))} />
+                  onChange={(v) => { setBiz((b) => ({ ...b, [k]: v })); clear(k); }} />
               ))}
             </div>
             {/* {editable && (

@@ -33,12 +33,15 @@ class HealthCard extends Model
     protected $fillable = [
         'healthcard_id', 'permit_id', 'employee', 'occupation', 'date_expiration', 'created_by', 'status',
         'inspector_name', 'physician_name', 'place_work',
-        'full_name', 'age', 'sex', 'nationality', 'work_address',
+        'full_name', 'age', 'sex', 'nationality', 'work_address', 'photo',
         // names the screens use
         'hc_no', 'entity_no', 'issued_at', 'expires_at', 'inspector_id', 'physician_id', 'establishment_id',
     ];
 
     // `status` is stored as NEW, RENEWAL or EXPIRED; the `status` the API shows is Active, Expiring or Expired (HasExpiryStatus).
+
+    /** The ID photo is big: it is left out of lists and only sent with a single certificate document. */
+    protected $hidden = ['photo'];
 
     protected $appends = ['status', 'id', 'hc_no', 'entity_no', 'year', 'issued_at', 'expires_at', 'establishment_id', 'inspector_id', 'physician_id'];
 

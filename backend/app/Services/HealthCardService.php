@@ -58,7 +58,7 @@ class HealthCardService
 
         return [
             'card' => \Illuminate\Support\Arr::only($data, ['id', 'hc_no', 'year', 'issued_at', 'expires_at', 'status', 'establishment_id']),
-            'person' => \Illuminate\Support\Arr::only($data, ['entity_no', 'full_name', 'occupation', 'age', 'sex', 'nationality']),
+            'person' => \Illuminate\Support\Arr::only($data, ['entity_no', 'full_name', 'occupation', 'age', 'sex', 'nationality']) + ['photo' => $card->photo],
             'place_of_work' => $est?->business_name,
             'address' => $card->place_work ?: ($est?->full_address ?: null),
             'permit_id' => $card->permit_id,

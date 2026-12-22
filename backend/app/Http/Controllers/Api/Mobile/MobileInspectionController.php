@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Api\Mobile;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MobileInspectionResource;
+use App\Models\Establishment;
 use App\Models\Inspection;
+use App\Models\Permit;
+use App\Models\Personnel;
 use App\Services\InspectionScorer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +31,110 @@ class MobileInspectionController extends Controller
             ->get();
 
         return MobileInspectionResource::collection($rows);
+    }
+
+    /**
+     * POST /api/inspector/inspections  { establishment_id, scheduled_for? }
+     * The inspector chooses the establishment; the office does not have to assign it. The inspection is created for
+     * the signed-in inspector (today unless a later date is given). Choosing an establishment you already picked
+     * returns that same inspection; one picked by another inspector is refused so nobody inspects it twice.
+     */
+    public function claim(Request $request)
+    {
+        $d = $request->validate([
+            'establishment_id' => ['required', 'integer', 'exists:establishments,id'],
+            'scheduled_for' => ['nullable', 'date', 'after_or_equal:today'],
+        ]);
+
+        $personnelId = $request->user()->personnel_id;
+        $mine = Personnel::entityOf($personnelId);
+        $est = Establishment::findOrFail($d['establishment_id']);
+
+        $open = Inspection::pending()
+            ->whereIn('permit_id', Permit::where('establishment', $est->entity_no)->select('permit_id'))
+            ->first();
+
+        if ($open) {
+            if ($open->inspector_name === $mine) {
+                return (new MobileInspectionResource($open->load(self::WITH)))->response()->setStatusCode(200);
+            }
+            $who = Personnel::where('entity_no', $open->inspector_name)->value('full_name') ?? 'another inspector';
+
+            return response()->json(['message' => "This establishment is already being inspected by {$who}."], 409);
+        }
+
+        $date = $d['scheduled_for'] ?? now()->toDateString();
+        $inspection = Inspection::create([
+            'establishment_id' => $est->id,
+            'inspector_id' => $personnelId,
+            'status' => Inspection::PENDING,
+            'scheduled_for' => $date,
+            'inspected_on' => $date,
+            'created_by' => $mine,
+            'personnel_count' => $est->employees()->count(),
+            'certificate_count' => $est->certifiedEmployeeCount(),
+        ]);
+
+        return (new MobileInspectionResource($inspection->load(self::WITH)))->response()->setStatusCode(201);
+    }
+
+    /**
+     * POST /api/inspector/inspections/{id}/pin  { latitude, longitude }
+     * Pins the establishment on the map from where the inspector stands. The map, the directions and the office
+     * map all read these coordinates.
+     */
+    public function pin(Request $request, string $id)
+    {
+        $d = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $inspection = $this->owned($request, $id);
+
+        if ($inspection->status === Inspection::COMPLETED) {
+            return response()->json(['message' => 'This inspection was already submitted.'], 409);
+        }
+
+        $est = $inspection->establishment;
+        if (! $est) {
+            return response()->json(['message' => 'This inspection has no establishment to pin.'], 422);
+        }
+
+        $est->update(['latitude' => round((float) $d['latitude'], 7), 'longitude' => round((float) $d['longitude'], 7)]);
+        Log::info('establishment pinned', ['inspection' => $inspection->inspection_id, 'establishment' => $est->id, 'by' => $request->user()->id]);
+
+        return new MobileInspectionResource($inspection->fresh(self::WITH));
+    }
+
+    /**
+     * POST /api/inspector/inspections/{id}/establishment-photo  (multipart/form-data, field `photo`)
+     * The photo of the establishment, taken when the inspection starts. It replaces the earlier photo and is
+     * shown on the office map (in the pin) and on the establishment page.
+     */
+    public function establishmentPhoto(Request $request, string $id)
+    {
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']]);
+
+        $inspection = $this->owned($request, $id);
+
+        if ($inspection->status === Inspection::COMPLETED) {
+            return response()->json(['message' => 'This inspection was already submitted.'], 409);
+        }
+
+        $est = $inspection->establishment;
+        if (! $est) {
+            return response()->json(['message' => 'This inspection has no establishment.'], 422);
+        }
+
+        $old = $est->photo_path;
+        $est->update(['photo_path' => $request->file('photo')->store("establishments/{$est->id}", 'public')]);
+        if ($old) {
+            Storage::disk('public')->delete($old);
+        }
+        Log::info('establishment photo taken', ['inspection' => $inspection->inspection_id, 'establishment' => $est->id, 'by' => $request->user()->id]);
+
+        return new MobileInspectionResource($inspection->fresh(self::WITH));
     }
 
     /** GET /api/inspector/inspections/{id} */

@@ -29,6 +29,7 @@ class EstablishmentController extends Controller
             'year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'status' => ['nullable', Rule::in(['Active', 'Expiring', 'Expired'])],
             'has_location' => ['nullable', 'boolean'],
+            'night_shift' => ['nullable', Rule::in(['yes', 'no'])],
             'per_page' => ['nullable', 'string'],
         ]);
         $year = isset($f['year']) ? (int) $f['year'] : null;
@@ -39,6 +40,7 @@ class EstablishmentController extends Controller
             ->whereIn('entity_no', $permits->select('establishment'))
             ->when($f['classification'] ?? null, fn ($q, $v) => $q->where('classification', $v))
             ->when($f['barangay'] ?? null, fn ($q, $v) => $q->where('address->barangay', $v))
+            ->when($f['night_shift'] ?? null, fn ($q, $v) => $q->where('night_shift', $v === 'yes'))
             ->when($request->boolean('has_location'), fn ($q) => $q->whereNotNull('latitude')->whereNotNull('longitude'))
             ->when($f['q'] ?? null, function ($q, $term) {
                 $like = '%'.$term.'%';
@@ -102,6 +104,7 @@ class EstablishmentController extends Controller
             'province' => ['nullable', 'string', 'max:100'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'night_shift' => ['sometimes', 'boolean'],
         ]);
         $establishment->update($data);
 

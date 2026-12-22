@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Printer, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
 import { Button, Card, ClickRow, Confirm, Empty, Input, PageHeader, Pagination, RowMenu, Select, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
+import PrintMenu from '../components/PrintMenu';
 import { fmtDate } from '../lib/format';
 import { printHealthCards } from '../lib/printActions';
 import { TableSkeleton } from '../components/Skeletons';
@@ -41,7 +42,7 @@ export default function HealthCards() {
     <>
       <PageHeader title="Health certificates" subtitle="Issued to any person. An establishment is optional."
         actions={<>
-          <Button variant="secondary" icon={Printer} disabled={!ids.length} onClick={() => printHealthCards(toast, meta, { cardIds: ids })}>Print selected{ids.length ? ` (${ids.length})` : ''}</Button>
+          <PrintMenu variant="secondary" disabled={!ids.length} label={`Print selected${ids.length ? ` (${ids.length})` : ''}`} onPrint={(side) => printHealthCards(toast, meta, { cardIds: ids, side })} />
           <Button icon={Plus} onClick={() => navigate('/health-cards/new')}>New health certificate</Button></>} />
       <Card bodyClass="p-0">
         <div className="grid gap-2 border-b border-line p-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -77,7 +78,9 @@ export default function HealthCards() {
                   <Td className="text-center"><StatusDot status={c.status} /></Td>
                   <Td className="!px-1 text-right"><RowMenu label={`Actions for ${c.full_name}`} items={[
                     { label: 'View', onClick: () => navigate(`/health-cards/${c.id}`) },
-                    { label: 'Print', onClick: () => printHealthCards(toast, meta, { cardIds: [c.id] }) },
+                    { label: 'Print front', onClick: () => printHealthCards(toast, meta, { cardIds: [c.id] }) },
+                    { label: 'Print back', onClick: () => printHealthCards(toast, meta, { cardIds: [c.id], side: 'back' }) },
+                    { label: 'Print both sides', onClick: () => printHealthCards(toast, meta, { cardIds: [c.id], side: 'both' }) },
                     { label: 'Edit details', onClick: () => navigate(`/health-cards/${c.id}/edit`) },
                     isAdmin && { label: 'Delete', danger: true, onClick: () => setDel(c) }]} /></Td>
                 </ClickRow>))}</tbody>

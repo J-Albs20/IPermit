@@ -40,6 +40,7 @@ class PermitController extends Controller
             'province' => ['nullable', 'string', 'max:100'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'night_shift' => ['nullable', 'boolean'],
 
             'employees' => ['nullable', 'array', 'max:500'],
             'employees.*.entity_no' => ['required', 'string', 'max:15'],
@@ -130,7 +131,7 @@ class PermitController extends Controller
     {
         $fields = collect($d)->only([
             'etracs_id', 'business_name', 'owner_name', 'nature_of_business', 'classification',
-            'street', 'barangay', 'city', 'province', 'latitude', 'longitude',
+            'street', 'barangay', 'city', 'province', 'latitude', 'longitude', 'night_shift',
         ])->all();
 
         $est = Establishment::where('entity_no', $d['entity_no'])->first();

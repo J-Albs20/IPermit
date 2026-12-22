@@ -1,3 +1,4 @@
+import { DOC_DEFAULTS } from './documentFormats';
 import { fmtDate, fmtLongDate, money, ordinal } from './format';
 
 /* Printing: documents are built as HTML and shown in a new window, then the browser's print dialog opens.
@@ -7,25 +8,57 @@ export const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nl = (v) => esc(v).replace(/\n/g, '<br>');
 
-/** Open the window inside the click (so pop-up blockers allow it); fill it later with printInto(). */
+// The administrator's changes to the wording (meta.document_formats), set once the meta is loaded. Built-in wording: lib/documentFormats.js.
+let FORMATS = {};
+export const setDocumentFormats = (formats) => { FORMATS = formats || {}; };
+/** Builds something with other formats for a moment (the editor's unsaved preview), then puts the real ones back. */
+export function withFormats(formats, build) {
+  const before = FORMATS;
+  FORMATS = formats || {};
+  try { return build(); } finally { FORMATS = before; }
+}
+/** The wording and options of one document: the built-in ones with the administrator's changes on top. */
+const F = (key) => ({ ...DOC_DEFAULTS[key], ...(FORMATS[key] || {}) });
+
+/** Prepare a hidden frame inside the current page (no new tab or window); fill it later with printInto(). */
 export function openPrintWindow() {
-  const w = window.open('', '_blank');
-  if (w) w.document.write('<p style="font-family:sans-serif;padding:24px">Preparing documents…</p>');
-  return w;
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;opacity:0;pointer-events:none';
+  document.body.appendChild(frame);
+  return { frame, close: () => frame.remove() };
 }
 
 /** The complete HTML of a printable document (also used for the on-screen certificate preview). */
-export function buildDocument(title, body, { landscape = false } = {}) {
+export function buildDocument(title, body, { landscape = false, page } = {}) {
+  // `page` replaces the default A4 @page rule, e.g. the health certificates use short bond with no margin.
+  const pageRule = page || `size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 12mm;`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}
-  @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 12mm; }</style></head><body>${body}</body></html>`;
+  @page { ${pageRule} }</style></head><body>${body}</body></html>`;
 }
 
+/** Write the document into the hidden frame and open the browser's print dialog over the current page. */
 export function printInto(w, title, body, opts = {}) {
-  w.document.open();
-  w.document.write(buildDocument(title, body, opts));
-  w.document.close();
-  w.focus();
-  setTimeout(() => w.print(), 500);
+  const { frame } = w;
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(buildDocument(title, body, opts));
+  doc.close();
+  const cleanup = () => setTimeout(() => w.close(), 500);
+  const go = () => {
+    const win = frame.contentWindow;
+    win.addEventListener('afterprint', cleanup, { once: true });
+    win.focus();
+    win.print();
+    setTimeout(w.close, 120000); // fallback if the browser never fires afterprint
+  };
+  // wait for logos/seals to load so they are not missing from the print
+  const pending = [...doc.images].filter((img) => !img.complete);
+  if (!pending.length) return setTimeout(go, 100);
+  let left = pending.length;
+  const done = () => { if (--left === 0) go(); };
+  pending.forEach((img) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); });
+  setTimeout(() => { if (left > 0) { left = -1; go(); } }, 3000);
 }
 
 const CSS = `
@@ -61,27 +94,43 @@ table{border-collapse:collapse;width:100%} th,td{border:1px solid #222;padding:4
 .pm-banner{margin-top:auto;background:#6b4a2b;color:#fff;font-weight:700;font-size:17pt;line-height:1.2;text-align:center;padding:2.5mm 4mm;text-transform:uppercase}
 .pm-foot{font-family:"Times New Roman",Times,serif;font-weight:700;font-style:italic;font-size:24pt;text-align:center;margin-top:3mm}
 
-/* ---- Health certificate (EHS Form No. 102-A), four per sheet ---- */
-.hc-sheet{page-break-after:always;display:grid;grid-template-columns:90mm 90mm;grid-auto-rows:118mm;gap:7mm 6mm;justify-content:center;align-content:start} .hc-sheet:last-child{page-break-after:auto}
-.hc{width:90mm;height:118mm;border:1px solid #c9d3cd;border-radius:3mm;overflow:hidden;background:#fff;display:flex;flex-direction:column;break-inside:avoid;font-family:Arial,Helvetica,sans-serif;color:#10231a}
-.hc-head {background:#fffff; border-bottom: 1px solid #000000;color:#000000;height:17mm;flex:none;display:grid;grid-template-columns:13mm 1fr 13mm;align-items:center;column-gap:2mm;padding:0 3.5mm;text-align:center;line-height:1.2}
+/* ---- Health certificate (EHS Form No. 102-A) ----
+   The printed page IS a quarter of a short bond sheet (4.25 x 5.5 in, no margin), so the print preview shows the whole
+   certificate and it comes out on 1/4 of the paper. One certificate per page. Nothing has a fill: the paper colour shows through. */
+.hc-sheet{display:flex;justify-content:center;padding:8mm}
+.hc-cell{display:block}
+.hc-fit{width:100.8mm;height:132.16mm;flex:none} .hc-fit .hc{transform:scale(1.12);transform-origin:0 0}
+@media print{
+.hc-sheet{display:block;padding:0;width:107.95mm;height:139mm;overflow:hidden;page-break-after:always} .hc-sheet:last-child{page-break-after:auto}
+.hc-cell{display:flex;width:107.95mm;height:139mm;align-items:center;justify-content:center}
+}
+.hc{width:90mm;height:118mm;border:1px solid #c9d3cd;border-radius:3mm;overflow:hidden;background:transparent;display:flex;flex-direction:column;break-inside:avoid;font-family:Arial,Helvetica,sans-serif;color:#10231a}
+.hc-head {background:transparent; border-bottom: 1px solid #000000;color:#000000;height:17mm;flex:none;display:grid;grid-template-columns:13mm 1fr 13mm;align-items:center;column-gap:2mm;padding:0 3.5mm;text-align:center;line-height:1.2}
 .hc-head .rp{font-size:5.4pt;letter-spacing:.6px;font-weight:700} .hc-head .cty{font-size:10.5pt;font-weight:800} .hc-head .fac{font-size:6.6pt}
-.hc-head .circ{width:12mm;height:12mm;border-radius:50%;color:#444;display:flex;align-items:center;justify-content:center;font-size:4.4pt;font-weight:700;text-align:center;overflow:hidden;position:relative} .hc-head .circ img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.hc-head .circ{width:12mm;height:12mm;border-radius:50%;color:#444;display:flex;align-items:center;justify-content:center;font-size:4.4pt;font-weight:700;text-align:center;overflow:hidden;position:relative} .hc-head .circ img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent}
 .hc-body{flex:1;min-height:0;padding:2mm 4mm 1.5mm;display:flex;flex-direction:column;position:relative}
 .hc-form{position:absolute;right:4mm;top:1.5mm;font-size:4.8pt;color:#8a958e}
 .hc-top{display:grid;grid-template-columns:19mm 1fr;column-gap:3mm;margin-top:1.5mm}
-.hc-photo{width:19mm;height:19mm;border:1px dashed #6b7d72;border-radius:2mm;display:flex;align-items:center;justify-content:center;text-align:center;font-size:5pt;color:#6b7d72;line-height:1.3}
+.hc-photo{width:19mm;height:19mm;border:1px dashed #6b7d72;border-radius:2mm;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:5pt;color:#6b7d72;line-height:1.3}
+.hc-photo.has{border:1px solid #6b7d72} .hc-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .hc-title{font-size:12.5pt;font-weight:800;line-height:1.08;margin:0}
-.hc-reg{margin-top:2mm;background:#eaf0ec;border-radius:1.2mm;padding:1.2mm 2mm;font-size:6.6pt;font-weight:700} .hc-reg span{font-size:8pt;margin-left:1.5mm}
-.hc-law{margin:1.6mm 0 1mm;border-left:1.2mm solid #1d6b3b;padding:0.8mm 0 0.8mm 2mm;background:#f5f8f6;font-size:5.4pt;line-height:1.45;color:#3d4f45}
+.hc-reg{margin-top:2mm;background:transparent;border:1px solid #8c9a92;border-radius:1.2mm;padding:1.2mm 2mm;font-size:6.6pt;font-weight:700} .hc-reg span{font-size:8pt;margin-left:1.5mm}
+.hc-law{margin:1.6mm 0 1mm;border-left:1.2mm solid #1d6b3b;padding:0.8mm 0 0.8mm 2mm;background:transparent;font-size:5.4pt;line-height:1.45;color:#3d4f45}
 .hc-law i{display:inline-block;min-width:11mm;border-bottom:1px solid #6b7d72;font-style:normal}
 .hc-f{margin-top:1.1mm} .hc-f .l{font-size:4.8pt;font-weight:700;letter-spacing:.7px;color:#1d6b3b;text-transform:uppercase}
 .hc-f .v{border-bottom:1px solid #8c9a92;min-height:3.9mm;font-size:8.2pt;font-weight:700;padding-top:0.6mm;line-height:1.15}
 .hc-f .v.sm{font-size:7pt;font-weight:600} .hc-3{display:grid;grid-template-columns:.7fr .8fr 1.5fr;column-gap:3mm}
-.hc-sig{display:grid;grid-template-columns:1fr 1fr;column-gap:7mm;margin-top:auto;padding-top:1.5mm;font-size:5pt;text-align:center;color:#4a5a51}
+.hc-sig{display:grid;grid-template-columns:1fr 1fr;column-gap:7mm;align-items:end;margin-top:auto;padding-top:1.5mm;font-size:5pt;text-align:center;color:#4a5a51}
 .hc-sig .ln{border-top:1px solid #333;padding-top:0.6mm;min-height:6mm} .hc-sig b{display:block;font-size:6.2pt;color:#10231a}
+.hcb{display:block;border:1px solid #444;padding:4mm 4.5mm 0}
+.hcb-h{text-align:center;font-size:9.5pt;font-weight:800;letter-spacing:.4px}
+.hcb-p{margin:1.4mm 0 0;font-size:6.2pt;line-height:1.42;text-align:justify}
+.hcb-t{text-align:center;font-size:6.2pt;margin:3.4mm 0 0.7mm;letter-spacing:.2px}
+table.hb{width:100%;border-collapse:collapse;table-layout:fixed;border:1.2px solid #222}
+table.hb th{font-size:5.6pt;font-weight:700;border:1px solid #222;padding:0.7mm 0;height:4.4mm}
+table.hb td{border:1px solid #222;height:4.8mm;padding:0}
 .hc-boss{margin:1mm auto 0;width:62%;text-align:center;font-size:5pt;color:#4a5a51} .hc-boss .ln{border-top:1px solid #333;padding-top:0.6mm} .hc-boss b{display:block;font-size:6.2pt;color:#10231a}
-.hc-foot{border-top:1px solid #000000;flex:none;background:#ffffff;color:#000000;display:grid;grid-template-columns:1fr 1fr;height:11mm}
+.hc-foot{border-top:1px solid #000000;flex:none;background:transparent;color:#000000;display:grid;grid-template-columns:1fr 1fr;height:11mm}
 .hc-foot>div{padding:1.8mm 3.5mm;border-right:1px solid rgba(0, 0, 0, 0.35)} .hc-foot>div:last-child{border:0}
 .hc-foot .l{font-size:4.6pt;font-weight:700;letter-spacing:.7px} .hc-foot .v{font-size:8.5pt;font-weight:800;margin-top:0.8mm;padding:0; border-bottom:1px solid #000000;line-height:1.15}
 @media print{.noprint{display:none}}
@@ -101,13 +150,13 @@ const asset = (name) => `${window.location.origin}/${name}`;
 const logoImg = (name) => `<img src="${esc(asset(name))}" alt="" onerror="this.style.visibility='hidden'">`;
 
 const mdy = (v) => { const [y, m, d] = String(v).slice(0, 10).split('-'); return `${m}/${d}/${y}`; };
-const upperDate = (v) => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase(); };
 
 // Set to a color (for example '#8be15a') to print the green paper too. Leave empty to print on green paper stock.
 const PERMIT_PAPER = '';
 
 export function permitPage(p, office) {
   const e = p.establishment;
+  const f = F('permit');
   const paper = PERMIT_PAPER ? `style="background:${PERMIT_PAPER}"` : '';
   return `<div class="pm" ${paper}><div class="pm-outer"><div class="pm-inner">
   <div class="pm-head">
@@ -115,84 +164,109 @@ export function permitPage(p, office) {
     <div>${esc(office.republic)}<br>${esc(office.province)}<br>${esc(office.city).toUpperCase()}<br><span style="font-size:17pt">${esc(office.facility).toUpperCase()}</span><br><span style="font-size:17pt">(${esc(office.name).toUpperCase()})</span></div>
     ${logoImg('kalusugan.png')}
   </div>
-  <div class="pm-title">SANITARY PERMIT</div>
-  <p class="pm-lbl">ISSUED TO:</p>
+  <div class="pm-title">${nl(f.title)}</div>
+  <p class="pm-lbl">${esc(f.issued_to)}</p>
   <div class="pm-val" style="font-size:15pt;margin-top:4mm">${esc(e.business_name).toUpperCase()}</div>
-  <p class="pm-cap">(REGISTERED NAME)</p>
+  <p class="pm-cap">${esc(f.registered_caption)}</p>
   <div class="pm-val" style="font-size:15pt;margin-top:3mm">${esc(e.nature_of_business || (e.classification === 'food' ? 'Food establishment' : 'Non-food establishment')).toUpperCase()}</div>
-  <p class="pm-cap">(TYPE OF ESTABLISHMENT)</p>
-  <p class="pm-row" style="margin-top:2mm"><b>ADDRESS:</b> <b>${esc(e.full_address).toUpperCase()}</b></p>
-  <p class="pm-row al" style="margin-top:4mm"><b>SANITARY PERMIT No.</b> <span class="u">${esc(p.permit_no)}</span></p>
-  <p class="pm-row al"><b>DATE ISSUED:</b> <b class="u">${esc(mdy(p.issued_at))}</b></p>
-  <p class="pm-row al"><b>DATE OF EXPIRATION:</b> <b class="u">${esc(upperDate(p.expires_at))}</b></p>
-  <p class="pm-law">This permit is not transferable and will be revoked for violation of Sanitary Rules, Laws or Regulations and P.D 522 &amp; 856 and Local Ordinance.</p>
+  <p class="pm-cap">${esc(f.nature_caption)}</p>
+  <p class="pm-row" style="margin-top:2mm"><b>${esc(f.address_label)}</b> <b>${esc(e.full_address).toUpperCase()}</b></p>
+  <p class="pm-row al" style="margin-top:4mm"><b>${esc(f.permit_no_label)}</b> <span class="u">${esc(p.permit_no)}</span></p>
+  <p class="pm-row al"><b>${esc(f.issued_label)}</b> <b class="u">${esc(mdy(p.issued_at))}</b></p>
+  <p class="pm-row al"><b>${esc(f.expires_label)}</b> <b class="u">${esc(mdy(p.expires_at))}</b></p>
+  <p class="pm-law">${nl(f.law)}</p>
   <div class="pm-sign">
-    <div>Recommending Approval:
+    <div>${esc(f.recommend_label)}
       <div class="n">${esc(p.inspector?.full_name || '').toUpperCase()}</div><div class="p">${esc(p.inspector?.position || '')}</div>
-     <div class="pm-paid">
-      <span class="k">Or No.:</span><span class="v">${esc(p.or_no || '')}</span>
-      <span class="k">Amount Paid:</span><span class="v">${esc(p.or_amount ?? '')}</span>
-      <span class="k">Date Paid:</span><span class="v">${esc(p.or_date || '')}</span>
+     ${f.show_payment ? `<div class="pm-paid">
+      <span class="k">${esc(f.or_no_label)}</span><span class="v">${esc(p.or_no || '')}</span>
+      <span class="k">${esc(f.or_amount_label)}</span><span class="v">${esc(p.or_amount ?? '')}</span>
+      <span class="k">${esc(f.or_date_label)}</span><span class="v">${esc(p.or_date || '')}</span>
+    </div>` : ''}
     </div>
-    </div>
-    <div style="padding-left:6mm">Approved:
+    <div style="padding-left:6mm">${esc(f.approved_label)}
     <div class="n">${esc(p.physician?.full_name || '').toUpperCase()}</div><div class="p">${esc(p.physician?.position || '')}</div>
   </div>
   </div>
-  <div class="pm-banner">This permit must be posted in a conspicuous place for public view</div>
-  <div class="pm-foot">VAMOS SAN CARLOS</div>
+  ${f.banner ? `<div class="pm-banner">${nl(f.banner)}</div>` : ''}
+  ${f.footer ? `<div class="pm-foot">${esc(f.footer)}</div>` : ''}
 </div></div></div>`;
 }
 
-/* ------------------------------ Health certificate (EHS Form No. 102-A), four per sheet ------------------------------ */
+/* ------------------------------ Health certificate (EHS Form No. 102-A), a quarter of a short bond sheet ------------------------------ */
 
 /** One certificate. `d` is a health-card document from the API: { card, person, place_of_work, address, inspector, physician }. */
 export function healthCardHtml(d, office) {
   const p = d.person;
+  const f = F('health_card_front');
   return `
   <div class="hc">
     <div class="hc-head">
-      <div class="circ">CITY<br>SEAL${logoImg('seal.png')}</div>
-      <div><div class="rp">REPUBLIC OF THE PHILIPPINES</div><div class="cty">${esc(office.city_short).toUpperCase()}</div><div class="fac">${esc(office.health_facility)}</div></div>
-      <div class="circ">NO<br>SMOKING${logoImg('nofixers.png')}</div>
+      <div class="circ">${nl(f.seal_caption)}${logoImg('seal.png')}</div>
+      <div><div class="rp">${esc(f.republic_line)}</div><div class="cty">${esc(office.city_short).toUpperCase()}</div><div class="fac">${esc(office.health_facility)}</div></div>
+      <div class="circ">${nl(f.smoking_caption)}${logoImg('nofixers.png')}</div>
     </div>
     <div class="hc-body">
-      <div class="hc-form">EHS Form No. 102-A</div>
+      ${f.show_form_no ? `<div class="hc-form">${esc(f.form_no)}</div>` : ''}
       <div class="hc-top">
-        <div class="hc-photo">1×1<br>ID Photo</div>
-        <div><p class="hc-title">HEALTH<br>CERTIFICATE</p><div class="hc-reg">Reg. No.<span>${esc(d.card.hc_no)}</span></div></div>
+        ${p.photo ? `<div class="hc-photo has"><img src="${esc(p.photo)}" alt=""></div>` : `<div class="hc-photo">${nl(f.photo_text)}</div>`}
+        <div><p class="hc-title">${nl(f.title)}</p><div class="hc-reg">${esc(f.reg_label)}<span>${esc(d.card.hc_no)}</span></div></div>
       </div>
-      <div class="hc-law">Pursuant to the provisions of P.D. 522, P.D. 856 and City Ordinance No. <i></i> s. <i></i>, this certificate is issued to:</div>
-      <div class="hc-f"><div class="l">Name</div><div class="v">${esc(p.full_name)}</div></div>
-      <div class="hc-f"><div class="l">Occupation</div><div class="v">${esc(p.occupation || '')}</div></div>
+      <div class="hc-law">${nl(f.law).replace(/\{blank\}/g, '<i></i>')}</div>
+      <div class="hc-f"><div class="l">${esc(f.name_label)}</div><div class="v">${esc(p.full_name)}</div></div>
+      <div class="hc-f"><div class="l">${esc(f.occupation_label)}</div><div class="v">${esc(p.occupation || '')}</div></div>
       <div class="hc-3">
-        <div class="hc-f"><div class="l">Age</div><div class="v">${esc(p.age ?? '')}&nbsp;</div></div>
-        <div class="hc-f"><div class="l">Sex</div><div class="v">${esc(p.sex || '')}&nbsp;</div></div>
-        <div class="hc-f"><div class="l">Nationality</div><div class="v">${esc(p.nationality || '')}&nbsp;</div></div>
+        <div class="hc-f"><div class="l">${esc(f.age_label)}</div><div class="v">${esc(p.age ?? '')}&nbsp;</div></div>
+        <div class="hc-f"><div class="l">${esc(f.sex_label)}</div><div class="v">${esc(p.sex || '')}&nbsp;</div></div>
+        <div class="hc-f"><div class="l">${esc(f.nationality_label)}</div><div class="v">${esc(p.nationality || '')}&nbsp;</div></div>
       </div>
-      <div class="hc-f"><div class="l">Place of work</div><div class="v sm">${esc(d.place_of_work || '')}&nbsp;</div><div class="v sm">${esc(d.address || '')}&nbsp;</div></div>
+      <div class="hc-f"><div class="l">${esc(f.work_label)}</div><div class="v sm">${esc(d.place_of_work || '')}&nbsp;</div><div class="v sm">${esc(d.address || '')}&nbsp;</div></div>
       <div class="hc-sig">
-        <div><div class="ln">Signature of the Patient</div></div>
-        <div> <b>${esc(d.inspector?.full_name || '')}</b><div class="ln">Sanitary Inspector</div></div>
+        <div><div class="ln">${esc(f.patient_sig)}</div></div>
+        <div> <b>${esc(d.inspector?.full_name || '')}</b><div class="ln">${esc(f.inspector_label)}</div></div>
       </div>
-      <div class="hc-boss"><b>${esc(d.physician?.full_name || '')}</b><div class="ln">City Government Department Head /<br>City Health Officer</div></div>
+      <div class="hc-boss"><b>${esc(d.physician?.full_name || '')}</b><div class="ln">${nl(f.head_label)}</div></div>
     </div>
-    <div class="hc-foot">
-      <div><div class="l">DATE OF ISSUANCE</div><div class="v">${esc(fmtDate(d.card.issued_at))}</div></div>
-      <div><div class="l">DATE OF EXPIRATION</div><div class="v">${esc(fmtDate(d.card.expires_at))}</div></div>
-    </div>
+    ${f.show_dates ? `<div class="hc-foot">
+      <div><div class="l">${esc(f.issued_label)}</div><div class="v">${esc(fmtDate(d.card.issued_at))}</div></div>
+      <div><div class="l">${esc(f.expires_label)}</div><div class="v">${esc(fmtDate(d.card.expires_at))}</div></div>
+    </div>` : ''}
   </div>`;
 }
 
-/** Four certificates per A4 sheet. */
-export function healthCardsPages(docs, office) {
-  const sheets = [];
-  for (let i = 0; i < docs.length; i += 4) sheets.push(`<div class="hc-sheet">${docs.slice(i, i + 4).map((d) => healthCardHtml(d, office)).join('')}</div>`);
-  return sheets.join('');
+/** Page rule for printing health certificates: the page is 1/4 of short bond (4.25 x 5.5 in), no margin. Pass it as `{ page: HEALTH_CARD_PAGE }`. */
+export const HEALTH_CARD_PAGE = 'size: 4.25in 5.5in; margin: 0;';
+
+/**
+ * One side per page; each page is a quarter of a short bond sheet.
+ * side: 'front' | 'back' | 'both' (front then back for every certificate, for a duplex printer).
+ */
+export function healthCardsPages(docs, office, side = 'front') {
+  const page = (html) => `<div class="hc-sheet"><div class="hc-cell"><div class="hc-fit">${html}</div></div></div>`;
+  return docs.map((d) => [side !== 'back' && page(healthCardHtml(d, office)), side !== 'front' && page(healthCardBackHtml(d))].filter(Boolean).join('')).join('');
 }
 
-/** A single certificate centred in its own page, for the preview inside the view window. */
-export const healthCardPreview = (d, office) => `<div style="display:flex;justify-content:center;padding:4px 0">${healthCardHtml(d, office)}</div>`;
+/** The back of the certificate (the printed card has it): the notice and blank tables for the exam results. */
+export function healthCardBackHtml() {
+  const f = F('health_card_back');
+  const rows = Math.min(6, Math.max(1, Number(f.rows) || 3));
+  const table = (title) => `<div class="hcb-t">${esc(title)}</div>
+    <table class="hb"><thead><tr><th>${esc(f.col_date)}</th><th>${esc(f.col_kind)}</th><th>${esc(f.col_result)}</th></tr></thead><tbody>${'<tr><td></td><td></td><td></td></tr>'.repeat(rows)}</tbody></table>`;
+  return `
+  <div class="hc hcb">
+    <div class="hcb-h">${esc(f.title)}</div>
+    <p class="hcb-p">${nl(f.notice)}</p>
+    ${f.show_t1 ? table(f.t1) : ''}
+    ${f.show_t2 ? table(f.t2) : ''}
+    ${f.show_t3 ? table(f.t3) : ''}
+  </div>`;
+}
+
+/** Front and back one under the other, for the on-screen preview. */
+export const healthCardPreview = (d, office) => `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0">
+  <div style="font:600 11px Arial;color:#5b6b62">FRONT</div>${healthCardHtml(d, office)}
+  <div style="font:600 11px Arial;color:#5b6b62;margin-top:6px">BACK</div>${healthCardBackHtml(d)}
+</div>`;
 
 /* ------------------------------ Sanitary inspection form (food) ------------------------------ */
 

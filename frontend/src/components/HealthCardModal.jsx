@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, Printer } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
 import { Button, Modal, StatusBadge, useToast } from './ui';
+import PrintMenu from './PrintMenu';
 import { buildDocument, healthCardPreview } from '../lib/print';
 import { printHealthCards } from '../lib/printActions';
 import { fmtDate } from '../lib/format';
@@ -52,7 +53,7 @@ export default function HealthCardModal({ cardId, employee, establishmentId, onC
       footer={<>
         <Button variant="secondary" onClick={onClose}>Close</Button>
         {doc && <Button variant="secondary" icon={Pencil} onClick={() => navigate(`/health-cards/${doc.card.id}/edit`)}>Edit details</Button>}
-        {doc && <Button icon={Printer} onClick={() => printHealthCards(toast, meta, { cardIds: [doc.card.id] })}>Print</Button>}
+        {doc && <PrintMenu up onPrint={(side) => printHealthCards(toast, meta, { cardIds: [doc.card.id], side })} />}
       </>}>
       {loading || !meta ? <ModalSkeleton /> : !doc ? (
         <div>

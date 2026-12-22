@@ -49,7 +49,7 @@ export default function AddressInput({ label, value, onChange, options = [], err
           </ul>
         )}
       </div>
-      {error && <span className="mt-1 block text-[12.5px] font-medium text-red">{error}</span>}
+      {error && <span data-invalid className="mt-1 block text-[12.5px] font-medium text-red">{error}</span>}
     </div>
   );
 }

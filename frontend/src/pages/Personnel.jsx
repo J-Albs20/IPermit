@@ -18,7 +18,7 @@ export default function Personnel() {
 
   return (
     <>
-      <PageHeader title="Personnel" subtitle="The inspectors, sanitation aides and physician offered in the permit, inspection and order forms."
+      <PageHeader title="Personnel" subtitle="Managed by the administrator: the inspectors, sanitation aides and physicians offered in the permit, inspection and order forms."
         actions={isAdmin && <Button icon={Plus} onClick={() => setModal({ edit: { full_name: '', entity_no: '', position: '', role: 'inspector', is_head: false } })}>Add personnel</Button>} />
       <Card bodyClass="p-0">
         {!rows ? <TableSkeleton cols={6} rows={6} trail /> : rows.length === 0 ? <Empty>No personnel yet.</Empty> : (

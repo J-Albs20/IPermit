@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { BookOpen, ClipboardCheck, FileText, FileWarning, HeartPulse, LayoutDashboard, LogOut, Map, Menu, Users, X } from 'lucide-react';
+import { Activity, BookOpen, ClipboardCheck, FileCog, FileText, FileWarning, FolderCog, HeartPulse, LayoutDashboard, LogOut, Map, Menu, ShieldCheck, UserCog, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const NAV = [
@@ -11,11 +11,43 @@ const NAV = [
   { to: '/orders', label: 'Sanitary orders', icon: FileWarning },
   { to: '/map', label: 'Map', icon: Map },
   { to: '/reports', label: 'Logbook', icon: BookOpen },
-  { to: '/personnel', label: 'Personnel', icon: Users },
 ];
 
+// Only the administrator sees these.
+const ADMIN_NAV = [
+  { to: '/admin', label: 'Admin dashboard', icon: ShieldCheck, end: true },
+  { to: '/admin/accounts', label: 'Accounts', icon: UserCog },
+  { to: '/admin/activity', label: 'Account activity', icon: Activity },
+  { to: '/personnel', label: 'Personnel', icon: Users },
+  { to: '/admin/formats', label: 'Document formats', icon: FileCog },
+  { to: '/admin/documents', label: 'Document records', icon: FolderCog },
+];
+
+function NavItem({ to, label, icon: Icon, end, onNavigate }) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        `relative mb-0.5 flex items-center gap-3 rounded-md px-3 py-2.5 text-[14.5px] transition-colors ${
+          isActive ? 'bg-pine-raised font-semibold text-white' : 'font-medium text-white/70 hover:bg-white/5 hover:text-white'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#7CC3D6]" />}
+          <Icon size={17} />
+          {label}
+        </>
+      )}
+    </NavLink>
+  );
+}
+
 function Sidebar({ onNavigate }) {
-  const { user, signOut } = useAuth();
+  const { user, signOut, isAdmin } = useAuth();
   const navigate = useNavigate();
   return (
     <aside className="flex h-full w-60 flex-col bg-pine">
@@ -24,27 +56,13 @@ function Sidebar({ onNavigate }) {
         <span className="mt-0.5 block text-[12.5px] text-white/60">City Health Office, San Carlos</span>
       </Link>
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `relative mb-0.5 flex items-center gap-3 rounded-md px-3 py-2.5 text-[14.5px] transition-colors ${
-                isActive ? 'bg-pine-raised font-semibold text-white' : 'font-medium text-white/70 hover:bg-white/5 hover:text-white'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                {isActive && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#7CC3D6]" />}
-                <Icon size={17} />
-                {label}
-              </>
-            )}
-          </NavLink>
-        ))}
+        {NAV.map((item) => <NavItem key={item.to} {...item} onNavigate={onNavigate} />)}
+        {isAdmin && (
+          <>
+            <p className="mb-1 mt-5 px-3 text-[11.5px] font-semibold uppercase tracking-wider text-white/45">Administration</p>
+            {ADMIN_NAV.map((item) => <NavItem key={item.to} {...item} onNavigate={onNavigate} />)}
+          </>
+        )}
       </nav>
       <div className="border-t border-white/10 p-4">
         <p className="truncate text-[14px] font-medium text-white">{user?.name}</p>
@@ -55,7 +73,7 @@ function Sidebar({ onNavigate }) {
             await signOut();
             navigate('/login');
           }}
-          className="flex w-full items-center gap-2 rounded-md border border-white/20 px-3 py-2 text-[13.5px] text-white/85 hover:bg-white/10"
+          className="flex w-full items-center justify-center gap-2 rounded-md border border-white/25 px-3 py-2 text-[13.5px] font-semibold text-white/90 transition-colors hover:border-white/40 hover:bg-white/10 hover:text-white"
         >
           <LogOut size={15} /> Sign out
         </button>

@@ -19,12 +19,23 @@ const SanitaryOrderForm = lazy(() => import('./pages/SanitaryOrderForm'));
 const GisMap = lazy(() => import('./pages/GisMap'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Personnel = lazy(() => import('./pages/Personnel'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminAccounts = lazy(() => import('./pages/AdminAccounts'));
+const AdminDocuments = lazy(() => import('./pages/AdminDocuments'));
+const AdminDocumentFormats = lazy(() => import('./pages/AdminDocumentFormats'));
+const AdminActivity = lazy(() => import('./pages/AdminActivity'));
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <ShellSkeleton />;
   if (!user) return <Navigate to="/login" replace />;
   return <Shell><Suspense fallback={<PageSkeleton />}>{children}</Suspense></Shell>;
+}
+
+/** Pages only the administrator can open: staff are sent back to the dashboard. */
+function AdminOnly({ children }) {
+  const { isAdmin } = useAuth();
+  return isAdmin ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -47,7 +58,12 @@ export default function App() {
       <Route path="/orders/:id/edit" element={<Protected><SanitaryOrderForm /></Protected>} />
       <Route path="/map" element={<Protected><GisMap /></Protected>} />
       <Route path="/reports" element={<Protected><Reports /></Protected>} />
-      <Route path="/personnel" element={<Protected><Personnel /></Protected>} />
+      <Route path="/personnel" element={<Protected><AdminOnly><Personnel /></AdminOnly></Protected>} />
+      <Route path="/admin" element={<Protected><AdminOnly><AdminDashboard /></AdminOnly></Protected>} />
+      <Route path="/admin/accounts" element={<Protected><AdminOnly><AdminAccounts /></AdminOnly></Protected>} />
+      <Route path="/admin/documents" element={<Protected><AdminOnly><AdminDocuments /></AdminOnly></Protected>} />
+      <Route path="/admin/activity" element={<Protected><AdminOnly><AdminActivity /></AdminOnly></Protected>} />
+      <Route path="/admin/formats" element={<Protected><AdminOnly><AdminDocumentFormats /></AdminOnly></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

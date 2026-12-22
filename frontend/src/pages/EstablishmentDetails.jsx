@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Pencil, Plus, Printer, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus, Printer, RefreshCw, Moon } from 'lucide-react';
 import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
 import { Button, Card, ClassBadge, ClickRow, Confirm, Empty, Field, Input, Modal, RowMenu, Select, StandardBadge, StatusBadge, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
+import PrintMenu from '../components/PrintMenu';
 import InspectionModal from '../components/InspectionModal';
 import LocationPicker from '../components/LocationPicker';
 import { fmtDate, money, ordinal } from '../lib/format';
@@ -53,7 +54,7 @@ export default function EstablishmentDetails() {
             {e.logo_url ? <img src={e.logo_url} alt="" className="h-full w-full object-contain" /> : 'No logo'}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2"><h1 className="text-[30px]">{e.business_name}</h1><ClassBadge value={e.classification} /><StatusBadge status={permit?.status} /></div>
+            <div className="flex flex-wrap items-center gap-2"><h1 className="text-[30px]">{e.business_name}</h1><ClassBadge value={e.classification} /><StatusBadge status={permit?.status} />{e.night_shift && <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[12px] font-semibold text-violet-800"><Moon size={12} />Night shift</span>}</div>
             <p className="text-[13.5px] text-muted">Entity no. {e.entity_no}{e.etracs_id ? `, Etracs ID ${e.etracs_id}` : ''}</p>
             <dl className="mt-2 grid gap-x-8 gap-y-1 text-[13.5px] sm:grid-cols-2">
               <div><dt className="inline font-semibold">Owner: </dt><dd className="inline">{e.owner_name || '—'}</dd></div>
@@ -63,10 +64,13 @@ export default function EstablishmentDetails() {
               <div><dt className="inline font-semibold">Map pin: </dt><dd className="inline">{e.latitude != null ? 'Set' : 'Not set'}</dd></div>
             </dl>
           </div>
+          {e.photo_url
+            ? <a href={e.photo_url} target="_blank" rel="noreferrer" title="Photo taken by the inspector. Click to enlarge." className="block h-24 w-36 shrink-0 overflow-hidden rounded-md border border-line"><img src={e.photo_url} alt={`Photo of ${e.business_name}`} className="h-full w-full object-cover" /></a>
+            : <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-md border border-dashed border-line px-2 text-center text-[12px] text-muted">No photo yet. The inspector takes it when the inspection starts.</div>}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={Pencil} onClick={() => setModal('edit')}>Edit</Button>
             <Button variant="secondary" icon={Printer} disabled={!permit} onClick={() => printPermits(toast, meta, [e.id])}>Sanitary permit</Button>
-            <Button icon={Printer} disabled={!e.employees.length} onClick={() => printHealthCards(toast, meta, { establishmentIds: [e.id] }).then(load)}>All health cards</Button>
+            <PrintMenu label="All health cards" disabled={!e.employees.length} onPrint={(side) => printHealthCards(toast, meta, { establishmentIds: [e.id], side }).then(load)} />
           </div>
         </div>
       </div>
@@ -155,7 +159,7 @@ export default function EstablishmentDetails() {
 
 function EditModal({ e, onClose, onSaved }) {
   const toast = useToast();
-  const [f, setF] = useState({ business_name: e.business_name, owner_name: e.owner_name || '', etracs_id: e.etracs_id || '', nature_of_business: e.nature_of_business || '', classification: e.classification, street: e.street || '', barangay: e.barangay || '', city: e.city || '', province: e.province || '', latitude: e.latitude, longitude: e.longitude });
+  const [f, setF] = useState({ business_name: e.business_name, owner_name: e.owner_name || '', etracs_id: e.etracs_id || '', nature_of_business: e.nature_of_business || '', classification: e.classification, street: e.street || '', barangay: e.barangay || '', city: e.city || '', province: e.province || '', latitude: e.latitude, longitude: e.longitude, night_shift: !!e.night_shift });
   const [brgys, setBrgys] = useState([]); const [busy, setBusy] = useState(false); const [errors, setErrors] = useState({});
   useEffect(() => { fetchBarangays().then(setBrgys); }, []);
   const set = (k) => (ev) => setF((x) => ({ ...x, [k]: ev.target.value }));
@@ -172,6 +176,7 @@ function EditModal({ e, onClose, onSaved }) {
         <Field label="Owner / manager"><Input value={f.owner_name} onChange={set('owner_name')} /></Field>
         <Field label="Nature of business"><Input value={f.nature_of_business} onChange={set('nature_of_business')} /></Field>
         <Field label="Type of establishment"><Select value={f.classification} onChange={set('classification')}><option value="food">Food</option><option value="non_food">Non-food</option></Select></Field>
+        <Field label="Night shift"><span className="flex items-center gap-2 py-1.5 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-brand" checked={!!f.night_shift} onChange={(ev) => setF((x) => ({ ...x, night_shift: ev.target.checked }))} />Operates at night</span></Field>
         <Field label="Street"><Input value={f.street} onChange={set('street')} /></Field>
         <Field label="Barangay">{opts.length ? <Select value={f.barangay} onChange={set('barangay')}><option value="">Select…</option>{opts.map((b) => <option key={b}>{b}</option>)}</Select> : <Input value={f.barangay} onChange={set('barangay')} />}</Field>
         <Field label="City"><Input value={f.city} onChange={set('city')} /></Field>

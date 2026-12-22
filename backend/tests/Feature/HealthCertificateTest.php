@@ -57,6 +57,30 @@ class HealthCertificateTest extends TestCase
         return $est;
     }
 
+    private const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGOUq3BjYGBgYmBgYGBgAAAKUgDgnhwRRwAAAABJRU5ErkJggg==';
+
+    public function test_an_id_photo_can_be_added_kept_and_removed(): void
+    {
+        $res = $this->staff()->postJson('/api/health-cards', $this->payload(['photo' => self::PHOTO]))->assertCreated();
+        $res->assertJsonPath('person.photo', self::PHOTO);
+        $id = $res->json('card.id');
+
+        // lists stay light: no photo in them
+        $this->getJson('/api/health-cards?per_page=all')->assertOk()->assertJsonMissingPath('data.0.photo');
+
+        // an edit that does not send a photo keeps it
+        $this->putJson("/api/health-cards/{$id}", $this->payload(['occupation' => 'Cook']))->assertOk()->assertJsonPath('person.photo', self::PHOTO);
+
+        // sending null takes it off
+        $this->putJson("/api/health-cards/{$id}", $this->payload(['photo' => null]))->assertOk()->assertJsonPath('person.photo', null);
+    }
+
+    public function test_a_photo_that_is_not_an_image_is_rejected(): void
+    {
+        $this->staff()->postJson('/api/health-cards', $this->payload(['photo' => 'data:image/png;base64,bm90IGFuIGltYWdl']))->assertUnprocessable()->assertJsonValidationErrors('photo');
+        $this->staff()->postJson('/api/health-cards', $this->payload(['photo' => 'hello']))->assertUnprocessable()->assertJsonValidationErrors('photo');
+    }
+
     public function test_a_certificate_can_be_issued_without_any_establishment(): void
     {
         $year = now()->year;

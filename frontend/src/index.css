@@ -60,3 +60,7 @@
 }
 
 .leaflet-container { font-family: inherit; z-index: 0; }
+/* No square focus outline around a barangay (or pin) after it is clicked */
+.leaflet-container path.leaflet-interactive:focus,
+.leaflet-container path.leaflet-interactive:focus-visible { outline: none; }
+.leaflet-container svg:focus, .leaflet-container svg:focus-visible { outline: none; }

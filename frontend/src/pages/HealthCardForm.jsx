@@ -4,8 +4,10 @@ import api, { errorMessage, fieldErrors } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
 import { Button, Card, Field, Input, PageHeader, Select, useToast } from '../components/ui';
 import AddressInput, { ADDRESS_OPTION_KEY } from '../components/AddressInput';
+import PhotoCapture from '../components/PhotoCapture';
 import SearchSelect, { personOption, personValue } from '../components/SearchSelect';
-import { fmtDate } from '../lib/format';
+import { fmtDate, today } from '../lib/format';
+import { isBlank, scrollToFirstError } from '../lib/validation';
 import { FormSkeleton } from '../components/Skeletons';
 
 const NO_ADDR = { street: '', barangay: '', city: '', province: '' };
@@ -28,7 +30,7 @@ export default function HealthCardForm() {
   const [scimsOff, setScimsOff] = useState(false);
   const [f, setF] = useState(BLANK);
   const [rc, setRc] = useState({ or_no: '', or_date: '', or_amount: '' }); // optional official receipt
-  const setR = (k) => (ev) => setRc((r) => ({ ...r, [k]: ev.target.value }));
+  const setR = (k) => (ev) => { setRc((r) => ({ ...r, [k]: ev.target.value })); setErrors((e) => { const n = { ...e }; delete n[k]; return n; }); };
   const [est, setEst] = useState(null); // optional registered establishment
   const [estLocked, setEstLocked] = useState(null);
   const [addr, setAddr] = useState(NO_ADDR); // street, barangay, city, province of the place of work
@@ -36,6 +38,9 @@ export default function HealthCardForm() {
   const [inspector, setInspector] = useState(null);
   const [physician, setPhysician] = useState(null);
   const [hcNo, setHcNo] = useState('');
+  const [photo, setPhoto] = useState(null); // 1x1 ID photo as a data URL
+  const [photoChanged, setPhotoChanged] = useState(false); // an edit only sends the photo when it was changed
+  const changePhoto = (v) => { setPhoto(v); setPhotoChanged(true); };
   const [loading, setLoading] = useState(editing);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
@@ -62,13 +67,15 @@ export default function HealthCardForm() {
     if (!editing) return;
     api.get(`/health-cards/${id}`).then(({ data: d }) => {
       setF({ entity_no: d.person.entity_no || '', full_name: d.person.full_name, occupation: d.person.occupation || '', age: d.person.age ?? '', sex: d.person.sex || '', nationality: d.person.nationality || '' });
+      setPhoto(d.person.photo || null);
       const official = (d.receipts || []).find((r) => r.or_type === 'Official Receipt');
       if (official) setRc({ or_no: official.or_number || '', or_date: official.or_date || '', or_amount: official.or_amount ?? '' });
       setInspector(d.inspector); setPhysician(d.physician); setHcNo(d.card.hc_no); setEstLocked(d.establishment); setAddr({ ...NO_ADDR, ...Object.fromEntries(Object.entries(d.work_address || {}).map(([k, v]) => [k, v || ''])) });
     }).catch((x) => toast(errorMessage(x), 'error')).finally(() => setLoading(false));
   }, [id, editing, toast]);
 
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const clear = (...keys) => setErrors((e) => { const n = { ...e }; keys.forEach((k) => delete n[k]); return n; });
+  const set = (k) => (e) => { setF((x) => ({ ...x, [k]: e.target.value })); clear(k); };
   const err = (k) => errors[k];
   const showDetails = editing || manual || !!picked;
   const fromScims = !editing && !!picked && !manual;
@@ -91,11 +98,32 @@ export default function HealthCardForm() {
     if (e) setAddr(addrOf(e));
   };
 
+  // Error trap: only the important parts. Nothing is sent while one of these is wrong.
+  const validate = () => {
+    const v = {};
+    if (isBlank(f.full_name)) v.full_name = 'Enter the name of the person.';
+    if (est && isBlank(f.entity_no)) v.entity_no = 'Entity no. is required to add the person to the establishment\'s employee list.';
+    if (f.age !== '' && !(Number.isInteger(Number(f.age)) && Number(f.age) >= 0 && Number(f.age) <= 120)) v.age = 'Age must be a whole number from 0 to 120.';
+    if (!inspector) v.inspector_id = 'Select the sanitary inspector.';
+    if (!physician) v.physician_id = 'Select the city health officer.';
+    // the official receipt is optional, but if it is started it must be complete and sensible
+    const hasOr = !isBlank(rc.or_no) || !isBlank(rc.or_date) || rc.or_amount !== '';
+    if (hasOr) {
+      if (isBlank(rc.or_no)) v.or_no = 'Enter the official receipt no.';
+      if (isBlank(rc.or_date)) v.or_date = 'Enter the receipt date.';
+      else if (rc.or_date > today()) v.or_date = 'The receipt date cannot be in the future.';
+      if (rc.or_amount !== '' && !(Number(rc.or_amount) >= 0)) v.or_amount = 'The amount cannot be negative.';
+    }
+    return v;
+  };
+
   const submit = async (ev) => {
     ev.preventDefault();
-    if (est && !f.entity_no.trim()) { setErrors({ entity_no: 'Entity no. is required to add the person to the establishment\'s employee list.' }); toast('Enter the entity no.', 'error'); return; }
+    const problems = validate();
+    if (Object.keys(problems).length) { setErrors(problems); toast('Please fix the highlighted fields.', 'error'); scrollToFirstError(); return; }
     setBusy(true); setErrors({});
     const payload = { ...f, ...addr, or_no: rc.or_no.trim() || null, or_date: rc.or_date || null, or_amount: rc.or_amount === '' ? null : Number(rc.or_amount), age: f.age === '' ? null : Number(f.age), sex: f.sex || null, inspector_id: inspector?.id, physician_id: physician?.id, establishment_id: est?.id || null };
+    if (!editing || photoChanged) payload.photo = photo || null;
     try {
       const { data } = editing ? await api.put(`/health-cards/${id}`, payload) : await api.post('/health-cards', payload);
       reload(); // new streets / barangays show up in the dropdowns
@@ -149,6 +177,10 @@ export default function HealthCardForm() {
 
       {showDetails && (
         <>
+          <Card className="mt-8" title="ID photo">
+            <PhotoCapture value={photo} onChange={changePhoto} error={err('photo')} />
+          </Card>
+
           <Card className="mt-8" title="Place of work and receipt (optional)">
             <div className="rows">
               {editing ? (
@@ -183,9 +215,9 @@ export default function HealthCardForm() {
           <Card className="mt-8" title="Signatories">
             <div className="rows">
               <Field label="Sanitary inspector" required error={err('inspector_id')}>
-                <SearchSelect value={inspector} onChange={setInspector} options={people.filter((p) => p.role === 'inspector')} renderOption={personOption} renderValue={personValue} placeholder="Select inspector" /></Field>
+                <SearchSelect value={inspector} onChange={(p) => { setInspector(p); clear('inspector_id'); }} options={people.filter((p) => p.role === 'inspector')} renderOption={personOption} renderValue={personValue} placeholder="Select inspector" /></Field>
               <Field label="City health officer" required error={err('physician_id')}>
-                <SearchSelect value={physician} onChange={setPhysician} options={people.filter((p) => p.role === 'physician')} renderOption={personOption} renderValue={personValue} placeholder="Select physician" /></Field>
+                <SearchSelect value={physician} onChange={(p) => { setPhysician(p); clear('physician_id'); }} options={people.filter((p) => p.role === 'physician')} renderOption={personOption} renderValue={personValue} placeholder="Select physician" /></Field>
             </div>
           </Card>
         </>
