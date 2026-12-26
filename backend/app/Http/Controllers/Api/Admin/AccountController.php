@@ -30,6 +30,8 @@ class AccountController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request, null);
+        // the password the administrator types is temporary: the person chooses their own at the first sign-in (inspectors use the mobile app)
+        $data['must_change_password'] = $data['role'] !== 'inspector';
         $user = User::create($data);
 
         return response()->json($this->payload($user->load('personnel:id,full_name,position')), 201);
@@ -44,6 +46,10 @@ class AccountController extends Controller
         }
         if ($this->wouldLeaveNoAdmin($user, $data)) {
             return response()->json(['message' => 'There must be at least one active administrator.'], 422);
+        }
+
+        if (array_key_exists('password', $data) && $user->id !== $request->user()->id && ($data['role'] ?? $user->role) !== 'inspector') {
+            $data['must_change_password'] = true;
         }
 
         $leaving = array_key_exists('password', $data) || ($data['is_active'] ?? true) === false || ($data['role'] ?? $user->role) !== $user->role;

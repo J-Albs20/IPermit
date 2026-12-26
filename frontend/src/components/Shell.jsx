@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Activity, BookOpen, ClipboardCheck, FileCog, FileText, FileWarning, FolderCog, HeartPulse, LayoutDashboard, LogOut, Map, Menu, ShieldCheck, UserCog, Users, X } from 'lucide-react';
+import { Activity, BookOpen, KeyRound, ScrollText, ClipboardCheck, FileCog, FileText, FileWarning, FolderCog, HeartPulse, LayoutDashboard, LogOut, Map, Menu, ShieldCheck, UserCog, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const NAV = [
@@ -18,6 +18,7 @@ const ADMIN_NAV = [
   { to: '/admin', label: 'Admin dashboard', icon: ShieldCheck, end: true },
   { to: '/admin/accounts', label: 'Accounts', icon: UserCog },
   { to: '/admin/activity', label: 'Account activity', icon: Activity },
+  { to: '/admin/audit', label: 'Audit log', icon: ScrollText },
   { to: '/personnel', label: 'Personnel', icon: Users },
   { to: '/admin/formats', label: 'Document formats', icon: FileCog },
   { to: '/admin/documents', label: 'Document records', icon: FolderCog },
@@ -67,6 +68,7 @@ function Sidebar({ onNavigate }) {
       <div className="border-t border-white/10 p-4">
         <p className="truncate text-[14px] font-medium text-white">{user?.name}</p>
         <p className="mb-2 text-[12.5px] text-white/60">{user?.role === 'admin' ? 'Administrator' : 'Staff'}</p>
+        <Link to="/account/password" onClick={onNavigate} className="mb-2 flex items-center gap-2 rounded-md px-1 py-1 text-[13px] text-white/70 transition-colors hover:text-white"><KeyRound size={14} /> Change password</Link>
         <button
           type="button"
           onClick={async () => {

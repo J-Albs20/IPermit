@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, FileCog, FolderCog, UserCog, Users } from 'lucide-react';
+import { Activity, FileCog, FolderCog, ScrollText, UserCog, Users } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { Button, Card, PageHeader, Stat, useToast } from '../components/ui';
 import { PageSkeleton } from '../components/Skeletons';
@@ -44,6 +44,7 @@ export default function AdminDashboard() {
       <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Tile to="/admin/accounts" icon={UserCog} title="Accounts" text="Add, edit, disable or remove office and inspector logins." />
         <Tile to="/admin/activity" icon={Activity} title="Account activity" text="Which account added which documents, and when." />
+        <Tile to="/admin/audit" icon={ScrollText} title="Audit log" text="Who created, changed or deleted what, and who signed in. Deleted records keep their data here." />
         <Tile to="/personnel" icon={Users} title="Personnel" text="The inspectors, aides and physicians used in the forms." />
         <Tile to="/admin/formats" icon={FileCog} title="Document formats" text="Change the wording and options of the printed permit and health certificate." />
         <Tile to="/admin/documents" icon={FolderCog} title="Document records" text="Find, edit or delete permits, certificates, inspections and orders." />

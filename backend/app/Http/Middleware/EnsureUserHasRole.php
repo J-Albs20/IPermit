@@ -30,6 +30,11 @@ class EnsureUserHasRole
             return response()->json(['message' => 'This account is disabled. Ask the administrator.'], 403);
         }
 
+        // A temporary password (set by the administrator) must be replaced first: only these three requests are allowed until then.
+        if (($user->must_change_password ?? false) && ! $request->is('api/me', 'api/logout', 'api/account/password')) {
+            return response()->json(['message' => 'Choose a new password first.', 'code' => 'password_change_required'], 403);
+        }
+
         return $next($request);
     }
 }

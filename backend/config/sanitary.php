@@ -10,6 +10,13 @@
  |  - A permit is "Expiring" for this many days before it expires.
  */
 return [
+    // The first administrator, created at start by `php artisan admin:ensure` when ADMIN_EMAIL and ADMIN_PASSWORD are set.
+    'bootstrap_admin' => [
+        'name' => env('ADMIN_NAME', 'Administrator'),
+        'email' => env('ADMIN_EMAIL'),
+        'password' => env('ADMIN_PASSWORD'),
+    ],
+
     'expiring_days' => 30,
 
     'demerit_points' => 5,

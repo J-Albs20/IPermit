@@ -15,13 +15,13 @@ class User extends Authenticatable
      */
     public const ROLES = ['staff', 'admin', 'inspector'];
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'personnel_id', 'entity_no', 'is_active'];
+    protected $fillable = ['name', 'email', 'password', 'role', 'personnel_id', 'entity_no', 'is_active', 'must_change_password'];
 
     protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean'];
+        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean', 'must_change_password' => 'boolean'];
     }
 
     protected static function booted(): void

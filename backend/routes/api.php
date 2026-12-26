@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AccountController;
+use App\Http\Controllers\Api\Admin\AuditController;
+use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\Admin\ActivityController;
 use App\Http\Controllers\Api\Admin\AdminOverviewController;
 use App\Http\Controllers\Api\Admin\DocumentFormatController;
@@ -48,6 +50,7 @@ Route::middleware(['auth:sanctum', 'role:inspector'])->group(function () {
 Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::put('/account/password', [PasswordController::class, 'update']);
 
     Route::get('meta', MetaController::class);
     Route::get('dashboard', DashboardController::class);
@@ -109,6 +112,9 @@ Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
         Route::post('admin/accounts', [AccountController::class, 'store']);
         Route::put('admin/accounts/{user}', [AccountController::class, 'update']);
         Route::delete('admin/accounts/{user}', [AccountController::class, 'destroy']);
+
+        // Who did what (created, changed, deleted, signed in)
+        Route::get('admin/audit', [AuditController::class, 'index']);
 
         // Which account added which documents, and when
         Route::get('admin/activity', [ActivityController::class, 'index']);

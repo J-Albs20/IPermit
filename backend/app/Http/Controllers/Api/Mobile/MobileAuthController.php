@@ -22,6 +22,7 @@ class MobileAuthController extends Controller
         $user = User::where('email', $data['email'])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            \App\Support\Audit::record(['actor' => $data['email'], 'action' => 'login_failed', 'summary' => 'Failed sign-in for '.$data['email'].' (mobile app)']);
             throw ValidationException::withMessages(['email' => ['The provided credentials are incorrect.']]);
         }
         if (($user->is_active ?? true) === false) {
@@ -33,6 +34,8 @@ class MobileAuthController extends Controller
         if (! $user->personnel_id) {
             return response()->json(['message' => 'This account is not linked to an inspector in the personnel list. Ask the office to link it.'], 403);
         }
+
+        \App\Support\Audit::event('login', $user, 'Signed in (mobile app, '.$data['device_name'].')', null, $user);
 
         return response()->json([
             'token' => $user->createToken($data['device_name'], ['inspector'])->plainTextToken,

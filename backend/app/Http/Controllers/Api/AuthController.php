@@ -24,6 +24,8 @@ class AuthController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            \App\Support\Audit::record(['actor' => $credentials['email'], 'action' => 'login_failed', 'summary' => 'Failed sign-in for '.$credentials['email'].' (website)']);
+
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
@@ -47,6 +49,7 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
+        \App\Support\Audit::event('login', Auth::user(), 'Signed in (website)', null, Auth::user());
 
         return response()->json([
             'user' => Auth::user(),

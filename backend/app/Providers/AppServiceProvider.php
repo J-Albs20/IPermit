@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Observers\AuditObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -16,6 +17,12 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Every record that is created, changed or deleted goes to the audit log.
+        foreach ([\App\Models\Permit::class, \App\Models\HealthCard::class, \App\Models\Inspection::class, \App\Models\SanitaryOrder::class,
+            \App\Models\Establishment::class, \App\Models\Personnel::class, \App\Models\User::class, \App\Models\DocumentFormat::class] as $model) {
+            $model::observe(AuditObserver::class);
+        }
+
         RateLimiter::for('login', function (Request $request) {
             $key = Str::lower($request->input('email')).'|'.$request->ip();
 

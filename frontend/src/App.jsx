@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Login from './pages/Login';
 import Shell from './components/Shell';
 import { PageSkeleton, ShellSkeleton } from './components/Skeletons';
@@ -24,11 +24,16 @@ const AdminAccounts = lazy(() => import('./pages/AdminAccounts'));
 const AdminDocuments = lazy(() => import('./pages/AdminDocuments'));
 const AdminDocumentFormats = lazy(() => import('./pages/AdminDocumentFormats'));
 const AdminActivity = lazy(() => import('./pages/AdminActivity'));
+const AdminAudit = lazy(() => import('./pages/AdminAudit'));
+const ChangePassword = lazy(() => import('./pages/ChangePassword'));
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
   if (loading) return <ShellSkeleton />;
   if (!user) return <Navigate to="/login" replace />;
+  // a temporary password (set by the administrator) must be replaced before anything else
+  if (user.must_change_password && pathname !== '/account/password') return <Navigate to="/account/password" replace />;
   return <Shell><Suspense fallback={<PageSkeleton />}>{children}</Suspense></Shell>;
 }
 
@@ -62,6 +67,8 @@ export default function App() {
       <Route path="/admin" element={<Protected><AdminOnly><AdminDashboard /></AdminOnly></Protected>} />
       <Route path="/admin/accounts" element={<Protected><AdminOnly><AdminAccounts /></AdminOnly></Protected>} />
       <Route path="/admin/documents" element={<Protected><AdminOnly><AdminDocuments /></AdminOnly></Protected>} />
+      <Route path="/account/password" element={<Protected><ChangePassword /></Protected>} />
+      <Route path="/admin/audit" element={<Protected><AdminOnly><AdminAudit /></AdminOnly></Protected>} />
       <Route path="/admin/activity" element={<Protected><AdminOnly><AdminActivity /></AdminOnly></Protected>} />
       <Route path="/admin/formats" element={<Protected><AdminOnly><AdminDocumentFormats /></AdminOnly></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />

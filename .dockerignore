@@ -1,0 +1,12 @@
+.git
+.vscode
+**/node_modules
+**/vendor
+**/.env
+**/.env.*
+backend/bootstrap/cache/*.php
+backend/storage/logs/*
+backend/storage/framework/sessions/*
+backend/storage/framework/cache/data/*
+backend/database/database.sqlite
+frontend/dist

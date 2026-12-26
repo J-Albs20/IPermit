@@ -1,0 +1,71 @@
+# Render "Blueprint": one free web service that serves the website and the API.
+# Secrets (marked sync: false) are typed in the Render dashboard, not stored here. See DEPLOY.md.
+services:
+  - type: web
+    name: ipermit-sc
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: CHO Sanitary Station
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_TIMEZONE
+        value: Asia/Manila
+      - key: APP_KEY
+        sync: false          # php artisan key:generate --show   (or: echo "base64:$(openssl rand -base64 32)")
+      - key: APP_URL
+        sync: false          # https://<your-service>.onrender.com
+      - key: SANCTUM_STATEFUL_DOMAINS
+        sync: false          # <your-service>.onrender.com   (no https://)
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: LOG_CHANNEL
+        value: stderr
+      # ---- database (TiDB Cloud Starter, MySQL-compatible) ----
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MYSQL_ATTR_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      # ---- uploads (Cloudflare R2) ----
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false          # https://<account-id>.r2.cloudflarestorage.com
+      - key: R2_PUBLIC_URL
+        sync: false          # the bucket's public address, e.g. https://pub-xxxx.r2.dev
+      # ---- the first administrator (created once; the password is temporary and must be changed at the first sign-in) ----
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false          # at least 8 characters
+      # ---- demo accounts and data (password "password"): only for a trial or the defense, never for real use ----
+      - key: SEED_DEMO
+        value: "false"
