@@ -6,12 +6,10 @@
 - Free tiers change. Check each pricing page when you sign up.
 - Render's free service sleeps after 15 minutes without visitors. The first visit then takes about a minute.
 - This is fine for a capstone defense or pilot. The system holds names, health certificates and photos, so for real use at the City Health Office ask the LGU about a proper server (Data Privacy Act).
-- The backend tests pass (99), the website builds from a clean install, and the app ran through Apache with a fresh database in a test, including sign-in, the forced password change and the audit log. The Docker image itself, Render, TiDB and R2 could not be tried together, so do a trial deploy at least two days before your defense. The CI job "Deployment image builds" on GitHub also builds the image for you.
+- I could not build or run this in my environment. Do a trial deploy at least a day before your defense.
 
 ## 0. What was added to the project
-- `Dockerfile` and `docker/render-entrypoint.sh`: build the website, install Laravel on **Apache** with production PHP settings, run the migrations, create the first administrator, then start. Local `docker compose up` is unchanged.
-- `.github/workflows/ci.yml`: GitHub runs the backend tests, builds the website and builds the image on every push. Do not deploy a version where it shows a red cross.
-- The audit log (Admin, Audit log), the forced change of temporary passwords, and the `backup:export` / `backup:restore` commands (section 8).
+- `Dockerfile` and `docker/render-entrypoint.sh`: build the website, install Laravel, run the migrations, then start. Local `docker compose up` is unchanged.
 - `render.yaml`: the Render settings, with a list of the secrets to fill in.
 - Backend: uploads go to Cloudflare R2 when `R2_BUCKET` is set (`config/filesystems.php`, `app/Support/Files.php`). Laravel serves the built website (`routes/web.php`). It trusts the host's https proxy (`bootstrap/app.php`). `php artisan demo:seed-once` seeds the demo data only into an empty database.
 - `frontend/src/lib/api.js`: an empty `VITE_API_URL` now means "same address as the website".
@@ -50,14 +48,12 @@
 | `SANCTUM_STATEFUL_DOMAINS` | `ipermit-sc.onrender.com` (no `https://`) |
 | `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | From TiDB. `DB_DATABASE` is `ipermit` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_PUBLIC_URL` | From R2 |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first administrator. The password is temporary (at least 8 characters). You choose your own at the first sign-in |
 
 3. Click **Apply**. The first build takes several minutes. In **Logs** you should see the migrations run and then "Server running".
 4. If the web address Render shows differs from `APP_URL`, fix `APP_URL` and `SANCTUM_STATEFUL_DOMAINS` in **Environment** and redeploy.
 
 ## 5. Test it
-1. Open your address and sign in with the `ADMIN_EMAIL` and temporary `ADMIN_PASSWORD`. The system asks you to choose your own password (at least 10 characters, letters and numbers) before anything else.
-   For a trial or the defense only, you can set `SEED_DEMO` to `true` to load demo data and demo accounts (password `password`). Set it back to `false` afterwards and delete those accounts.
+1. Open your address and log in with `admin@example.com` / `password` (demo data, loaded because `SEED_DEMO=true`).
 2. Check these: the GIS map and its pins, creating a health certificate with a photo, printing, and an establishment logo upload.
 3. Restart the service (**Manual Deploy**, then **Clear build cache & deploy**). The uploaded photos must still show, which proves R2 works.
 
@@ -66,37 +62,20 @@ Build the APK pointing at your address, then share the `.apk` file with the insp
 ```
 flutter build apk --release --dart-define=API_BASE_URL=https://ipermit-sc.onrender.com/api
 ```
-Inspectors sign in with the accounts you create for them in **Admin, Accounts** (each linked to an inspector in the personnel list).
+Inspector demo logins: `inspector1@example.com` / `password`.
 
 ## 7. Before real use
-- `SEED_DEMO` must be `false`, and there must be no demo accounts (Admin, Accounts).
-- Create the real accounts in **Admin, Accounts**. A new account gets a temporary password: the person must choose their own at the first sign-in. Inspector accounts are for the mobile app (give them their password directly).
-- **Admin, Audit log** shows who created, changed or deleted what, and who signed in. A deleted record keeps its data there. Passwords are never recorded.
+- Set `SEED_DEMO` to `false` and remove the demo accounts. Create real accounts. To run `php artisan inspector:create`, run it on your computer with your TiDB details in `backend/.env`.
+- Change every password. The demo password is `password`.
 
-## 8. Backups
-The database is the only thing that cannot be rebuilt. Take a backup every week, and before any big change or your defense.
-
-On your computer, in the `backend` folder, with the TiDB details in `backend/.env` (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `MYSQL_ATTR_SSL_CA`):
-```
-php artisan backup:export
-```
-This writes `storage/app/backups/ipermit-DATE.jsonl.gz`. It includes the password hashes, so keep it private (not on GitHub), and copy it to another place, such as a USB drive or a private cloud folder.
-
-To restore after a disaster: deploy again (the migrations create empty tables), then run
-```
-php artisan backup:restore storage/app/backups/ipermit-DATE.jsonl.gz --force
-```
-`--force` is needed because the first administrator and the audit log already exist in the new database. Uploaded photos and logos are not in the backup: they are in your R2 bucket, which keeps its own copies.
-
-## 9. Defense day
+## 8. Defense day
 - Open the site 5 minutes before you present so it is awake.
 - Check beforehand that the TiDB quota is not used up.
-- Bring a backup: the same project running locally with `docker compose up`, and a fresh `backup:export` file.
+- Bring a backup: the same project running locally with `docker compose up`.
 
 ## Troubleshooting
 | Problem | Check |
 |---|---|
-| Every page says "Choose a new password first" (403) | The account still has a temporary password: open Change password and set one |
 | Login fails or says "CSRF token mismatch" (419) | `APP_URL` must be exactly your https address, and `SANCTUM_STATEFUL_DOMAINS` the same host without `https://` |
 | Blank page | Read the build log. The website copy to `public/spa.html` may have failed |
 | Error 500 | Read the Render log. Set `APP_DEBUG=true` for a minute only, then set it back to `false` |

@@ -129,7 +129,7 @@ class Inspection extends Model
 
     public function getOwnerSignatureUrlAttribute(): ?string
     {
-        return $this->owner_signature_path ? url('storage/'.ltrim($this->owner_signature_path, '/')) : null;
+        return $this->owner_signature_path ? \App\Support\Files::url($this->owner_signature_path) : null;
     }
 
     public function scopeCompleted($q)

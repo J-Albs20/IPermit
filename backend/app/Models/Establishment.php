@@ -74,7 +74,7 @@ class Establishment extends Model
     /** The photo of the establishment. Built from the request's own host, so a phone reaching the server by IP gets a working link. */
     public function getPhotoUrlAttribute(): ?string
     {
-        return $this->photo_path ? url('storage/'.ltrim($this->photo_path, '/')) : null;
+        return $this->photo_path ? \App\Support\Files::url($this->photo_path) : null;
     }
 
     /** "Street, Barangay, City" as printed on permits. */

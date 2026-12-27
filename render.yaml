@@ -59,13 +59,6 @@ services:
         sync: false          # https://<account-id>.r2.cloudflarestorage.com
       - key: R2_PUBLIC_URL
         sync: false          # the bucket's public address, e.g. https://pub-xxxx.r2.dev
-      # ---- the first administrator (created once; the password is temporary and must be changed at the first sign-in) ----
-      - key: ADMIN_NAME
-        sync: false
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false          # at least 8 characters
-      # ---- demo accounts and data (password "password"): only for a trial or the defense, never for real use ----
+      # ---- demo data for the capstone defense (set to false after the first start if you do not want it) ----
       - key: SEED_DEMO
-        value: "false"
+        value: "true"

@@ -1,26 +1,16 @@
 #!/bin/sh
-# Starts the deployed app: prepares the database, then serves the website and the API with Apache on $PORT.
+# Starts the deployed app: prepares the database, then serves the website and the API on $PORT.
 set -e
 cd /app
 
-PORT="${PORT:-10000}"
-sed -i "s/^Listen 80\$/Listen ${PORT}/" /etc/apache2/ports.conf
-sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
+# Without R2 the uploads stay on the container's own disk (lost on restart): link them at least so they show.
+php artisan storage:link >/dev/null 2>&1 || true
 
-# artisan runs as the web user, so the files it writes (logs, caches) can be used by Apache afterwards
-artisan() { runuser -u www-data -- php artisan "$@"; }
-
-artisan migrate --force
-
-# The first administrator, from ADMIN_EMAIL / ADMIN_PASSWORD (only when that email has no account yet).
-artisan admin:ensure
+php artisan migrate --force
 
 # Capstone defense: set SEED_DEMO=true to load the demo accounts and data once (only into an empty database).
 if [ "$SEED_DEMO" = "true" ]; then
-  artisan demo:seed-once
+  php artisan demo:seed-once
 fi
 
-# Settings are read once and kept: faster, and no dependence on the environment at request time.
-artisan config:cache
-
-exec apache2-foreground
+exec php artisan serve --host=0.0.0.0 --port="${PORT:-10000}"

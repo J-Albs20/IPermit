@@ -38,7 +38,20 @@ return [
             'report' => false,
         ],
 
-        'public' => [
+        // Uploads (logos, establishment and inspection photos, signatures). On a free host the container's own disk is wiped
+        // on every restart, so when R2_BUCKET is set they go to Cloudflare R2 (S3-compatible) instead. Locally nothing changes.
+        'public' => env('R2_BUCKET') ? [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => 'auto',
+            'bucket' => env('R2_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'url' => rtrim((string) env('R2_PUBLIC_URL'), '/'),
+            'use_path_style_endpoint' => true,
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',

@@ -12,28 +12,14 @@ ENV VITE_API_URL=""
 ENV VITE_PSGC_CITY_CODE=064524000
 RUN npm run build
 
-# ---- 2) the Laravel app, served by Apache, that also serves the built website ----------------
-FROM php:8.3-apache
+# ---- 2) the Laravel app that also serves the built website ---------------------------------
+FROM php:8.3-cli
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git unzip libzip-dev libpng-dev libjpeg-dev libfreetype6-dev \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \
- && docker-php-ext-install zip gd pdo_mysql opcache \
- && a2enmod rewrite headers \
+ && docker-php-ext-install zip gd pcntl pdo_mysql \
  && rm -rf /var/lib/apt/lists/*
-
-# Production PHP settings: no error screens, room for photos, and the code is cached (it never changes inside the image).
-RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
- && { echo "upload_max_filesize=8M"; echo "post_max_size=12M"; echo "expose_php=Off"; \
-      echo "opcache.enable=1"; echo "opcache.memory_consumption=128"; echo "opcache.validate_timestamps=0"; } > "$PHP_INI_DIR/conf.d/zz-ipermit.ini"
-
-# Apache serves /app/public, and Laravel's .htaccess does the routing.
-RUN sed -ri 's!DocumentRoot /var/www/html!DocumentRoot /app/public!' /etc/apache2/sites-available/000-default.conf \
- && printf '%s\n' 'ServerName localhost' 'ServerTokens Prod' 'ServerSignature Off' \
-      'Header always set X-Content-Type-Options "nosniff"' 'Header always set X-Frame-Options "SAMEORIGIN"' \
-      'Header always set Referrer-Policy "strict-origin-when-cross-origin"' \
-      '<Directory /app/public>' '    AllowOverride All' '    Require all granted' '</Directory>' > /etc/apache2/conf-available/zz-ipermit.conf \
- && a2enconf zz-ipermit
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -51,12 +37,11 @@ RUN mv public/index.html public/spa.html \
  && rm -f bootstrap/cache/*.php \
  && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs storage/app/public bootstrap/cache \
  && composer dump-autoload --no-dev --optimize --no-interaction \
- && php artisan storage:link || true \
- && chown -R www-data:www-data storage bootstrap/cache
+ && chmod -R ug+rwX storage bootstrap/cache
 
 COPY docker/render-entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-ENV APP_ENV=production APP_DEBUG=false
+ENV APP_ENV=production APP_DEBUG=false PHP_CLI_SERVER_WORKERS=4
 EXPOSE 10000
 CMD ["/usr/local/bin/entrypoint.sh"]

@@ -1,7 +1,8 @@
 import axios from "axios";
 
 // Base URL of the Laravel app (no trailing /api, it is added below)
-export const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+// Empty (VITE_API_URL=) means the same address the website is served from, as in the deployed image.
+export const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 const api = axios.create({
   baseURL: `${BASE_URL}/api`,
