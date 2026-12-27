@@ -25,6 +25,7 @@ const AdminDocuments = lazy(() => import('./pages/AdminDocuments'));
 const AdminDocumentFormats = lazy(() => import('./pages/AdminDocumentFormats'));
 const AdminActivity = lazy(() => import('./pages/AdminActivity'));
 const AdminAudit = lazy(() => import('./pages/AdminAudit'));
+const AdminScims = lazy(() => import('./pages/AdminScims'));
 const ChangePassword = lazy(() => import('./pages/ChangePassword'));
 
 function Protected({ children }) {
@@ -68,6 +69,7 @@ export default function App() {
       <Route path="/admin/accounts" element={<Protected><AdminOnly><AdminAccounts /></AdminOnly></Protected>} />
       <Route path="/admin/documents" element={<Protected><AdminOnly><AdminDocuments /></AdminOnly></Protected>} />
       <Route path="/account/password" element={<Protected><ChangePassword /></Protected>} />
+      <Route path="/admin/scims" element={<Protected><AdminOnly><AdminScims /></AdminOnly></Protected>} />
       <Route path="/admin/audit" element={<Protected><AdminOnly><AdminAudit /></AdminOnly></Protected>} />
       <Route path="/admin/activity" element={<Protected><AdminOnly><AdminActivity /></AdminOnly></Protected>} />
       <Route path="/admin/formats" element={<Protected><AdminOnly><AdminDocumentFormats /></AdminOnly></Protected>} />

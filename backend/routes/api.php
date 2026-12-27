@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Admin\AccountController;
 use App\Http\Controllers\Api\Admin\AuditController;
+use App\Http\Controllers\Api\Admin\ScimsTestController;
 use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\Admin\ActivityController;
 use App\Http\Controllers\Api\Admin\AdminOverviewController;
@@ -112,6 +113,9 @@ Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
         Route::post('admin/accounts', [AccountController::class, 'store']);
         Route::put('admin/accounts/{user}', [AccountController::class, 'update']);
         Route::delete('admin/accounts/{user}', [AccountController::class, 'destroy']);
+
+        // Try one SCIMS lookup and show where it stops working
+        Route::get('admin/scims/test', ScimsTestController::class);
 
         // Who did what (created, changed, deleted, signed in)
         Route::get('admin/audit', [AuditController::class, 'index']);

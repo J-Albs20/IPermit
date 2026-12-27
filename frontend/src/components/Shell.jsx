@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Activity, BookOpen, KeyRound, ScrollText, ClipboardCheck, FileCog, FileText, FileWarning, FolderCog, HeartPulse, LayoutDashboard, LogOut, Map, Menu, ShieldCheck, UserCog, Users, X } from 'lucide-react';
+import { Activity, BookOpen, KeyRound, PlugZap, ScrollText, ClipboardCheck, FileCog, FileText, FileWarning, FolderCog, HeartPulse, LayoutDashboard, LogOut, Map, Menu, ShieldCheck, UserCog, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const NAV = [
@@ -19,6 +19,7 @@ const ADMIN_NAV = [
   { to: '/admin/accounts', label: 'Accounts', icon: UserCog },
   { to: '/admin/activity', label: 'Account activity', icon: Activity },
   { to: '/admin/audit', label: 'Audit log', icon: ScrollText },
+  { to: '/admin/scims', label: 'SCIMS test', icon: PlugZap },
   { to: '/personnel', label: 'Personnel', icon: Users },
   { to: '/admin/formats', label: 'Document formats', icon: FileCog },
   { to: '/admin/documents', label: 'Document records', icon: FolderCog },
