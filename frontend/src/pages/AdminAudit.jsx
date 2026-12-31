@@ -71,7 +71,7 @@ export default function AdminAudit() {
           <Select value={period} onChange={pick(setPeriod)} aria-label="Period">{PERIODS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         </div>
         {loading ? <TableSkeleton cols={5} rows={8} /> : rows.length === 0 ? <Empty>Nothing in the log matches.</Empty> : (
-          <table>
+          <table className="min-w-[720px]">
             <thead><tr><Th className="w-[180px]">When</Th><Th className="w-[170px]">Who</Th><Th className="w-[150px]">Action</Th><Th>What</Th><Th className="hidden w-[150px] lg:table-cell">Record</Th></tr></thead>
             <tbody>{rows.map((l) => {
               const [label, tone] = ACTIONS[l.action] || [l.action, 'bg-bg text-muted'];

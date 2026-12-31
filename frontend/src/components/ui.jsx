@@ -93,7 +93,7 @@ export function Card({ title, actions, className, bodyClass, children }) {
           {actions}
         </header>
       )}
-      <div className={cx('rounded-md border border-line bg-card', flush ? 'ledger overflow-hidden' : 'p-5', bodyClass)}>{children}</div>
+      <div className={cx('rounded-md border border-line bg-card', flush ? 'ledger overflow-x-auto' : 'p-5', bodyClass)}>{children}</div>
     </section>
   );
 }

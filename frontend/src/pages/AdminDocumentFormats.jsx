@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
 import { useMeta } from '../context/MetaContext';
@@ -35,11 +35,24 @@ function Preview({ tab, draft, formats, office }) {
   }, [tab, draft, formats, office]);
 
   const isPermit = tab === 'permit' || tab === 'office';
-  const scale = isPermit ? 0.5 : 1;
   const w = isPermit ? 794 : 400;
   const h = isPermit ? 2200 : 540;
+  // the preview shrinks to fit the width it is given (a phone is narrower than a permit)
+  const box = useRef(null);
+  const [avail, setAvail] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const measure = () => setAvail(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const base = isPermit ? 0.5 : 1;
+  const scale = avail ? Math.min(base, avail / w) : base;
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-white" style={{ height: h * scale, maxHeight: '78vh', overflowY: 'auto' }}>
+    <div ref={box} className="overflow-hidden rounded-md border border-line bg-white" style={{ height: h * scale, maxHeight: '78vh', overflowY: 'auto' }}>
       <iframe title="Preview of the document" srcDoc={html} style={{ width: w, height: h, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0' }} />
     </div>
   );

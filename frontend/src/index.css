@@ -64,3 +64,10 @@
 .leaflet-container path.leaflet-interactive:focus,
 .leaflet-container path.leaflet-interactive:focus-visible { outline: none; }
 .leaflet-container svg:focus, .leaflet-container svg:focus-visible { outline: none; }
+
+/* Responsive safety: a grid that has no column rule of its own is ONE column that may shrink (minmax(0, 1fr)).
+   Without this, a plain `grid` grows to the width of its widest child (a select, a long word, a wide input) and pushes the
+   whole page sideways on a phone. Any grid-cols-* class, with or without a breakpoint, still wins: :where() has no weight. */
+@layer base {
+  :where(.grid) { grid-template-columns: minmax(0, 1fr); }
+}

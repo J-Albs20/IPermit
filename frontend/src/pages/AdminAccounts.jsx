@@ -50,16 +50,16 @@ export default function AdminAccounts() {
         {!rows ? <TableSkeleton cols={5} rows={6} trail /> : shown.length === 0 ? <Empty>No accounts found.</Empty> : (
           <table>
             <thead><tr>
-              <Th>Name</Th><Th className="hidden md:table-cell">Email</Th><Th className="w-[190px]">Role</Th>
+              <Th>Name</Th><Th className="hidden md:table-cell">Email</Th><Th className="hidden w-[190px] sm:table-cell">Role</Th>
               <Th className="hidden lg:table-cell">Linked inspector</Th><Th className="w-[110px]">Status</Th><Th className="w-12"><span className="sr-only">Actions</span></Th>
             </tr></thead>
             <tbody>{shown.map((u) => {
               const mine = u.id === me?.id;
               return (
                 <ClickRow key={u.id} label={`Edit ${u.name}`} onOpen={() => setModal({ edit: { ...u, personnel_id: u.personnel_id || '', password: '' } })}>
-                  <Td className="font-semibold text-ink">{u.name}{mine && <span className="ml-2 text-[12px] font-normal text-muted">(you)</span>}</Td>
+                  <Td className="font-semibold text-ink">{u.name}{mine && <span className="ml-2 text-[12px] font-normal text-muted">(you)</span>}<span className="block truncate text-[12.5px] font-normal text-muted md:hidden">{ROLE[u.role]} · {u.email}</span></Td>
                   <Td className="hidden md:table-cell">{u.email}</Td>
-                  <Td>{ROLE[u.role]}</Td>
+                  <Td className="hidden sm:table-cell">{ROLE[u.role]}</Td>
                   <Td className="hidden lg:table-cell">{u.role === 'inspector' ? (u.personnel?.full_name || <span className="text-red">Not linked</span>) : '—'}</Td>
                   <Td><Pill on={u.is_active}>{u.is_active ? 'Active' : 'Disabled'}</Pill></Td>
                   <Td className="!px-1 text-right"><RowMenu label={`Actions for ${u.name}`} items={[

@@ -16,11 +16,11 @@ const KINDS = {
     edit: (e) => `/permits/${e.id}`,
     remove: (e) => (e.permit?.id ? `/permits/${e.permit.id}` : null),
     cols: [
-      ['Permit no.', (e) => e.permit?.permit_no || '—', 'w-[150px] font-semibold'],
+      ['Permit no.', (e) => e.permit?.permit_no || '—', 'w-[112px] sm:w-[150px] font-semibold'],
       ['Establishment', (e) => e.business_name, 'font-semibold text-ink'],
       ['Issued', (e) => (e.permit ? fmtDate(e.permit.issued_at) : '—'), 'w-[118px] hidden md:table-cell'],
       ['Expires', (e) => (e.permit ? fmtDate(e.permit.expires_at) : '—'), 'w-[118px] hidden md:table-cell'],
-      ['Status', (e) => (e.permit ? <StatusDot status={e.permit.status} /> : '—'), 'w-[80px] text-center'],
+      ['Status', (e) => (e.permit ? <StatusDot status={e.permit.status} /> : '—'), 'w-[56px] sm:w-[80px] text-center'],
     ],
   },
   health_cards: {
@@ -30,11 +30,11 @@ const KINDS = {
     edit: (c) => `/health-cards/${c.id}/edit`,
     remove: (c) => `/health-cards/${c.id}`,
     cols: [
-      ['Certificate no.', (c) => c.hc_no, 'w-[170px] font-semibold'],
+      ['Certificate no.', (c) => c.hc_no, 'w-[124px] sm:w-[170px] font-semibold'],
       ['Name', (c) => c.full_name, 'font-semibold text-ink'],
       ['Place of work', (c) => c.place_work || <span className="text-muted">No establishment</span>, 'hidden lg:table-cell'],
       ['Expires', (c) => fmtDate(c.expires_at), 'w-[118px] hidden md:table-cell'],
-      ['Status', (c) => <StatusDot status={c.status} />, 'w-[80px] text-center'],
+      ['Status', (c) => <StatusDot status={c.status} />, 'w-[56px] sm:w-[80px] text-center'],
     ],
   },
   inspections: {
@@ -44,10 +44,10 @@ const KINDS = {
     edit: (i) => `/inspections/${i.id}/edit`,
     remove: (i) => `/inspections/${i.id}`,
     cols: [
-      ['Inspection no.', (i) => i.inspection_no || i.id, 'w-[150px] font-semibold'],
+      ['Inspection no.', (i) => i.inspection_no || i.id, 'w-[112px] sm:w-[150px] font-semibold'],
       ['Establishment', (i) => i.establishment?.business_name, 'font-semibold text-ink'],
       ['Date', (i) => fmtDate(i.inspected_on), 'w-[118px] hidden md:table-cell'],
-      ['Progress', (i) => (i.status === 'pending' ? 'Scheduled' : 'Done'), 'w-[110px]'],
+      ['Progress', (i) => (i.status === 'pending' ? 'Scheduled' : 'Done'), 'w-[92px] sm:w-[110px]'],
     ],
   },
   orders: {
@@ -57,7 +57,7 @@ const KINDS = {
     edit: (o) => `/orders/${o.id}/edit`,
     remove: (o) => `/sanitary-orders/${o.id}`,
     cols: [
-      ['Order', (o) => ordinal(o.sequence), 'w-[90px] font-semibold'],
+      ['Order', (o) => ordinal(o.sequence), 'w-[72px] sm:w-[90px] font-semibold'],
       ['Establishment', (o) => o.establishment?.business_name, 'font-semibold text-ink'],
       ['Date of process', (o) => fmtDate(o.processed_on), 'w-[150px] hidden sm:table-cell'],
       ['Head inspector', (o) => o.head_inspector?.full_name || '—', 'hidden xl:table-cell'],
