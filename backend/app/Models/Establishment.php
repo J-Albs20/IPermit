@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Storage;
 
 class Establishment extends Model
 {
+    use \Illuminate\Database\Eloquent\SoftDeletes;
+
     public const CLASSIFICATIONS = ['food', 'non_food'];
 
     private static ?array $map = null;
@@ -20,7 +22,7 @@ class Establishment extends Model
     /** The id of the establishment with this entity no (documents store the entity no). */
     public static function idOf(?string $entityNo): ?int
     {
-        self::$map ??= static::query()->pluck('id', 'entity_no')->all();
+        self::$map ??= static::withTrashed()->pluck('id', 'entity_no')->all();
 
         return $entityNo ? (self::$map[$entityNo] ?? null) : null;
     }

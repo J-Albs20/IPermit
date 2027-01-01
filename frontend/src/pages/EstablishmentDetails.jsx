@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Plus, Printer, RefreshCw, Moon } from 'lucide-react';
 import api, { errorMessage, fieldErrors } from '../lib/api';
+import { DeleteEstablishment } from '../components/SoftDelete';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../context/MetaContext';
 import { Button, Card, ClassBadge, ClickRow, Confirm, Empty, Field, Input, Modal, RowMenu, Select, StandardBadge, StatusBadge, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
@@ -68,6 +69,7 @@ export default function EstablishmentDetails() {
             ? <a href={e.photo_url} target="_blank" rel="noreferrer" title="Photo taken by the inspector. Click to enlarge." className="block h-24 w-36 shrink-0 overflow-hidden rounded-md border border-line"><img src={e.photo_url} alt={`Photo of ${e.business_name}`} className="h-full w-full object-cover" /></a>
             : <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-md border border-dashed border-line px-2 text-center text-[12px] text-muted">No photo yet. The inspector takes it when the inspection starts.</div>}
           <div className="flex flex-wrap gap-2">
+            <DeleteEstablishment id={e.id} name={e.business_name} />
             <Button variant="secondary" icon={Pencil} onClick={() => setModal('edit')}>Edit</Button>
             <Button variant="secondary" icon={Printer} disabled={!permit} onClick={() => printPermits(toast, meta, [e.id])}>Sanitary permit</Button>
             <PrintMenu label="All health cards" disabled={!e.employees.length} onPrint={(side) => printHealthCards(toast, meta, { establishmentIds: [e.id], side }).then(load)} />

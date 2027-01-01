@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Printer, Search } from 'lucide-react';
 import api, { errorMessage } from '../lib/api';
+import { DeletedEstablishments } from '../components/SoftDelete';
 import { useMeta } from '../context/MetaContext';
 import { Button, Card, ClassBadge, ClickRow, Empty, Input, Menu, PageHeader, Pagination, RowMenu, Select, StatusDot, StatusLegend, Td, Th, useToast } from '../components/ui';
 import { fmtDate } from '../lib/format';
@@ -53,6 +54,7 @@ export default function Permits() {
         subtitle="One line per establishment, showing its latest sanitary permit."
         actions={
           <>
+            <DeletedEstablishments />
             <Menu label={`Batch printing${ids.length ? ` (${ids.length})` : ''}`} icon={Printer} disabled={!ids.length} size="md"
               items={[
                 { label: 'Sanitary permits', onClick: () => printPermits(toast, meta, ids, f.year) },

@@ -115,7 +115,7 @@ class Permit extends Model
     /** The business (the column `establishment` holds its entity no, so the relation has another name). */
     public function business()
     {
-        return $this->belongsTo(Establishment::class, 'establishment', 'entity_no');
+        return $this->belongsTo(Establishment::class, 'establishment', 'entity_no')->withTrashed();
     }
 
     public function healthCards()

@@ -134,7 +134,8 @@ class PermitController extends Controller
             'street', 'barangay', 'city', 'province', 'latitude', 'longitude', 'night_shift',
         ])->all();
 
-        $est = Establishment::where('entity_no', $d['entity_no'])->first();
+        $est = Establishment::withTrashed()->where('entity_no', $d['entity_no'])->first();
+        abort_if($est?->trashed(), 422, 'This establishment is in Deleted items. Ask an admin to restore it first.');
         if ($est) {
             // Same business again (e.g. a renewal typed as New): refresh its details, keep its pin if none was sent.
             $est->update(array_filter($fields, fn ($v) => $v !== null && $v !== ''));

@@ -165,6 +165,7 @@ export function permitPage(p, office) {
     ${logoImg('kalusugan.png')}
   </div>
   <div class="pm-title">${nl(f.title)}</div>
+  ${e.logo_url ? `<img class="pm-photo" src="${esc(e.logo_url)}" alt="" style="float:right;width:24mm;height:24mm;object-fit:cover;border:1px solid #555">` : ''}
   <p class="pm-lbl">${esc(f.issued_to)}</p>
   <div class="pm-val" style="font-size:15pt;margin-top:4mm">${esc(e.business_name).toUpperCase()}</div>
   <p class="pm-cap">${esc(f.registered_caption)}</p>

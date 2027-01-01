@@ -150,7 +150,7 @@ class HealthCard extends Model
     /** The registered establishment this card belongs to (through its permit), if any. */
     public function establishment()
     {
-        return $this->hasOneThrough(Establishment::class, Permit::class, 'permit_id', 'entity_no', 'permit_id', 'establishment');
+        return $this->hasOneThrough(Establishment::class, Permit::class, 'permit_id', 'entity_no', 'permit_id', 'establishment')->withTrashed();
     }
 
     public function scopeOfEstablishment($q, int $establishmentId)

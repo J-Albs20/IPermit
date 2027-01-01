@@ -255,7 +255,7 @@ export default function GisMap() {
                 }}>
                 <Popup minWidth={230}>
                   <Link to={`/permits/${e.id}`} className="block min-w-[200px] cursor-pointer text-[13px]" style={{ color: 'inherit', textDecoration: 'none' }}>
-                    {e.photo_url && <img src={e.photo_url} alt={e.business_name} loading="lazy" className="mb-2 h-28 w-full rounded-md object-cover" />}
+                    {(e.logo_url || e.photo_url) && <img src={(e.logo_url || e.photo_url)} alt={e.business_name} loading="lazy" className="mb-2 h-28 w-full rounded-md object-cover" />}
                     <span className="block font-bold">{e.business_name}</span>
                     <span className="mb-1 block text-muted">{e.full_address}</span>
                     <span className="mb-1 flex flex-wrap gap-1.5">

@@ -129,3 +129,16 @@ Route::middleware(['auth:sanctum', 'role:admin,staff'])->group(function () {
         Route::delete('admin/document-formats/{key}', [DocumentFormatController::class, 'destroy']);
     });
 });
+
+// Inspector's photo of the establishment
+Route::middleware(['auth:sanctum', 'role:inspector'])->post(
+    'inspector/inspections/{id}/establishment-photo',
+    [\App\Http\Controllers\Api\Mobile\EstablishmentPhotoController::class, 'store']
+)->where('id', 'IS-[0-9]{4}-[0-9]{6}');
+
+// Soft delete for establishments (admin only)
+Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
+    Route::get('deleted-establishments', [\App\Http\Controllers\Api\EstablishmentTrashController::class, 'index']);
+    Route::post('deleted-establishments/{id}/restore', [\App\Http\Controllers\Api\EstablishmentTrashController::class, 'restore']);
+    Route::delete('establishments/{establishment}', [\App\Http\Controllers\Api\EstablishmentTrashController::class, 'destroy']);
+});

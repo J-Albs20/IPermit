@@ -160,7 +160,7 @@ class Inspection extends Model
 
     public function establishment()
     {
-        return $this->hasOneThrough(Establishment::class, Permit::class, 'permit_id', 'entity_no', 'permit_id', 'establishment');
+        return $this->hasOneThrough(Establishment::class, Permit::class, 'permit_id', 'entity_no', 'permit_id', 'establishment')->withTrashed();
     }
 
     public function photos()
