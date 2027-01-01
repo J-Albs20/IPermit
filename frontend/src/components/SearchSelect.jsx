@@ -37,6 +37,7 @@ export default function SearchSelect({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const box = useRef(null);
+  const input = useRef(null);
   const seq = useRef(0);
 
   const selected = multiple ? value || [] : value ? [value] : [];
@@ -94,6 +95,7 @@ export default function SearchSelect({
       setOpen(false);
     }
     setQ('');
+    if (multiple) input.current?.focus();
   };
 
   const shown = (item) => {
@@ -109,9 +111,9 @@ export default function SearchSelect({
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
-        tabIndex={disabled ? -1 : 0}
-        onClick={() => !disabled && setOpen((v) => !v)}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !disabled && (e.preventDefault(), setOpen((v) => !v))}
+        tabIndex={disabled || open ? -1 : 0}
+        onClick={(e) => { e.preventDefault(); if (!disabled) setOpen(true); }}
+        onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && !disabled && (e.preventDefault(), setOpen(true))}
         className={cx(
           'flex min-h-[40px] w-full cursor-pointer items-center gap-2 rounded-md border bg-field px-2 py-1.5 text-[14px]',
           invalid ? 'border-red' : 'border-line',
@@ -119,8 +121,8 @@ export default function SearchSelect({
         )}
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          {selected.length === 0 && <span className="px-1 text-muted/80">{placeholder}</span>}
-          {selected.map((item) => {
+          {!open && selected.length === 0 && <span className="px-1 text-muted/80">{placeholder}</span>}
+          {(open && !multiple ? [] : selected).map((item) => {
             const v = shown(item);
             return (
               <span key={getKey(item)} className="flex max-w-full items-center overflow-hidden rounded border border-line bg-card text-[13px]">
@@ -142,6 +144,24 @@ export default function SearchSelect({
               </span>
             );
           })}
+          {open && (
+            <input
+              ref={input}
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' || e.key === 'Tab') setOpen(false);
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (!loading && !needMore && items[0]) pick(items[0]);
+                }
+              }}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className="min-w-[120px] flex-1 border-0 bg-transparent px-1 py-0.5 text-[14px] text-ink outline-none"
+            />
+          )}
         </div>
         {!multiple && selected.length > 0 && !disabled && (
           <button
@@ -156,20 +176,11 @@ export default function SearchSelect({
             <X size={14} />
           </button>
         )}
-        <ChevronDown size={16} className="shrink-0 text-muted" />
+        <ChevronDown size={16} className="shrink-0 text-muted" onClick={(e) => { if (open) { e.preventDefault(); e.stopPropagation(); setOpen(false); } }} />
       </div>
 
       {open && (
         <div className="absolute z-40 mt-1 w-full rounded-md border border-line bg-card shadow-lg">
-          <div className="border-b border-line p-2">
-            <input
-              autoFocus
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={searchPlaceholder}
-              className="w-full rounded border border-line bg-field px-2.5 py-1.5 text-[13.5px] focus:border-brand"
-            />
-          </div>
           <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
             {loading && (
               <li className="flex items-center gap-2 px-3 py-2 text-[13px] text-muted">
