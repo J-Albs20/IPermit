@@ -41,6 +41,7 @@ export function DeletedEstablishments() {
   const { isAdmin } = useAuth();
   const toast = useToast();
   const [rows, setRows] = useState(null); // null = closed
+  const [restoring, setRestoring] = useState(null);
   if (!isAdmin) return null;
 
   const show = () => api.get('/deleted-establishments')
@@ -48,10 +49,12 @@ export function DeletedEstablishments() {
     .catch((x) => toast(errorMessage(x), 'error'));
 
   const restore = async (id) => {
+    setRestoring(id);
     try {
       await api.post(`/deleted-establishments/${id}/restore`);
       window.location.reload();
     } catch (x) {
+      setRestoring(null);
       toast(errorMessage(x), 'error');
     }
   };
@@ -67,7 +70,7 @@ export function DeletedEstablishments() {
             {rows.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-3 border-b border-line py-2">
                 <span>{e.business_name}</span>
-                <Button size="sm" variant="secondary" onClick={() => restore(e.id)}>Restore</Button>
+                <Button size="sm" variant="secondary" loading={restoring === e.id} disabled={restoring !== null} onClick={() => restore(e.id)}>{restoring === e.id ? 'Restoring…' : 'Restore'}</Button>
               </li>
             ))}
           </ul>

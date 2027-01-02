@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 /** sanitary_permit. permit_id = SP-YYYY-00000, `establishment` = the business's entity no. */
 class Permit extends Model
 {
+    use \App\Models\Concerns\HidesWithEstablishment;
+
     use HasExpiryStatus, MapsLegacyNames;
 
     public const APPLICATION_TYPES = ['NEW', 'RENEWAL'];

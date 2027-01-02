@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class SanitaryOrder extends Model
 {
+    use \App\Models\Concerns\HidesWithEstablishment;
+
     protected $fillable = [
         'establishment_id', 'inspection_id', 'sequence', 'inspected_on', 'reinspected_on', 'processed_on',
         'violations_noted', 'order_text', 'head_inspector_id', 'physician_id', 'created_by',

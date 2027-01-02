@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Inspection extends Model
 {
+    use \App\Models\Concerns\HidesWithEstablishment;
+
     use MapsLegacyNames;
 
     public const PENDING = 'pending';

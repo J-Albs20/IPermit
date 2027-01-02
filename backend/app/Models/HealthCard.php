@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
  */
 class HealthCard extends Model
 {
+    use \App\Models\Concerns\HidesWithEstablishment;
+
     use HasExpiryStatus, MapsLegacyNames;
 
     public const SEXES = ['Male', 'Female'];

@@ -33,7 +33,7 @@ class DocumentNumber
     private static function next(string $prefix, int $year, string $model, string $column, int $pad = 5): string
     {
         $stem = "{$prefix}-{$year}-";
-        $last = $model::query()->where($column, 'like', $stem.'%')->orderByDesc($column)->value($column);
+        $last = $model::withoutGlobalScope('not_deleted')->where($column, 'like', $stem.'%')->orderByDesc($column)->value($column);
         $n = $last ? (int) substr($last, strlen($stem)) : 0;
 
         return $stem.str_pad((string) ($n + 1), $pad, '0', STR_PAD_LEFT);
