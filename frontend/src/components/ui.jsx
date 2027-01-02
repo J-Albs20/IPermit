@@ -1,3 +1,4 @@
+import { Eye as PwEye, EyeOff as PwEyeOff } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, MoreVertical, X, XCircle } from 'lucide-react';
@@ -72,7 +73,19 @@ export function Field({ label, error, hint, required, className, children }) {
 }
 
 const fieldCls = (className) => cx(/\bw-/.test(className || '') ? INPUT.replace('w-full ', '') : INPUT, className);
-export const Input = ({ className, ...p }) => <input {...p} className={fieldCls(className)} />;
+export const Input = ({ className, type, ...p }) => {
+  const [shown, setShown] = useState(false);
+  if (type !== 'password') return <input type={type} {...p} className={fieldCls(className)} />;
+  return (
+    <span className="relative block w-full">
+      <input {...p} type={shown ? 'text' : 'password'} className={fieldCls(cx('pr-10', className))} />
+      <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown}
+        className="absolute inset-y-0 right-0 flex items-center px-3 text-muted hover:text-ink">
+        {shown ? <PwEyeOff size={16} /> : <PwEye size={16} />}
+      </button>
+    </span>
+  );
+};
 export const Textarea = ({ className, rows = 3, ...p }) => <textarea rows={rows} {...p} className={fieldCls(cx('resize-y', className))} />;
 export const Select = ({ className, children, ...p }) => (
   <select {...p} className={fieldCls(className)}>

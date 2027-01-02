@@ -71,3 +71,27 @@
 @layer base {
   :where(.grid) { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ===== light-theme ===== */
+body { background-color: #F3F5F4; color: #14201A; }
+:focus-visible, input[type='checkbox'], input[type='radio'] { outline-color: #15724A; accent-color: #15724A; }
+
+/* Floating sidebar */
+aside.bg-pine { margin: 12px 0 12px 12px; height: calc(100% - 24px); background: #fff; border: 1px solid #E3E8E5; border-radius: 24px; overflow: hidden; }
+aside.bg-pine [class*="text-white"] { color: #3F4F46 !important; }
+aside.bg-pine [class*="border-white"] { border-color: #E3E8E5 !important; }
+aside.bg-pine > a span:first-child { color: #14201A !important; }
+aside.bg-pine nav a { border-radius: 999px; padding-left: 1rem; }
+aside.bg-pine nav a:hover { background: #EDF2EF; }
+aside.bg-pine nav a[aria-current="page"] { background: #17392A !important; color: #fff !important; }
+aside.bg-pine nav a > span { display: none; }
+div.bg-pine.lg\:hidden { background: #17392A; }
+
+/* Rounded panels, pill buttons, soft fields */
+main section > div.border-line.bg-card { border-radius: 20px; border-color: #E3E8E5; }
+main h1 { font-size: 32px; }
+button.rounded-md, a.rounded-md { border-radius: 999px; }
+input:not([type='checkbox']):not([type='radio']), select, textarea { border-radius: 12px !important; }
+.ledger th { background: #F8FAF9; border-bottom: 1px solid #E3E8E5; }
+.ledger td { border-bottom-color: #EDF0EE; }
+.ledger tbody tr:hover td { background: #F3F8F5; }

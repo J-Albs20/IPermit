@@ -5,21 +5,21 @@ export default {
     extend: {
       colors: {
         // Surfaces and text
-        bg: '#F1F4F6', // porcelain
+        bg: '#F3F5F4', // porcelain
         card: '#FFFFFF',
-        ink: '#10212E',
+        ink: '#14201A',
         muted: '#566873',
-        line: '#D5DEE4',
+        line: '#E0E6E2',
         field: '#FFFFFF',
 
         // Actions and selection: lagoon
-        brand: { DEFAULT: '#0B6E8A', dark: '#084C61', light: '#E3F1F6' },
+        brand: { DEFAULT: '#15724A', dark: '#0F5536', light: '#E6F2EC' },
 
         // The top bar
         pine: { DEFAULT: '#0A2F3C', raised: '#0F4254' },
 
         // Table header tint and quiet chips
-        mint: { DEFAULT: '#E9EFF2', text: '#0F3B4A' },
+        mint: { DEFAULT: '#EAF0EC', text: '#17392A' },
 
         // Signals: only where they carry meaning (permit status, inspection standard)
         green: { DEFAULT: '#2F7D4F', bg: '#E4F2E9' },
