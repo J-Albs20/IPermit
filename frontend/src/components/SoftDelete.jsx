@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { errorMessage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { Button, Modal, useToast } from './ui';
+import { Button, Input, Modal, useToast } from './ui';
 
 export function DeleteEstablishment({ id, name }) {
   const { isAdmin } = useAuth();
@@ -10,9 +10,13 @@ export function DeleteEstablishment({ id, name }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState('');
+  const confirmed = typed.trim() === 'DELETE';
+  const close = () => { setOpen(false); setTyped(''); };
   if (!isAdmin) return null;
 
   const remove = async () => {
+    if (!confirmed || busy) return;
     setBusy(true);
     try {
       await api.delete(`/establishments/${id}`);
@@ -26,11 +30,14 @@ export function DeleteEstablishment({ id, name }) {
 
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>Delete</Button>
+      <Button variant="danger" onClick={() => setOpen(true)}>Delete</Button>
       {open && (
-        <Modal title="Delete establishment" onClose={() => setOpen(false)}
-          footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button loading={busy} onClick={remove}>Delete</Button></>}>
-          <p>Delete <b>{name}</b>? Its records are kept, and an admin can restore it.</p>
+        <Modal title="Delete establishment" onClose={close}
+          footer={<><Button variant="secondary" onClick={close}>Cancel</Button><Button variant="danger" loading={busy} disabled={!confirmed || busy} onClick={remove}>Delete</Button></>}>
+          <p>Delete <b>{name}</b> and its related records? An admin can restore them.</p>
+          <p className="mb-1 mt-3 text-[13px]">Type <b>DELETE</b> to confirm.</p>
+          <Input value={typed} onChange={(ev) => setTyped(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') remove(); }}
+            placeholder="DELETE" aria-label="Type DELETE to confirm" autoComplete="off" />
         </Modal>
       )}
     </>

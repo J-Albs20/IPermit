@@ -12,7 +12,7 @@ const cx = (...c) => c.filter(Boolean).join(' ');
 const BTN = {
   primary: 'bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(8,76,97,0.35)] hover:bg-brand-dark active:bg-brand-dark disabled:bg-brand/40 disabled:shadow-none',
   secondary: 'border border-line bg-card text-ink shadow-[0_1px_1px_rgba(16,33,46,0.06)] hover:border-ink/35 hover:bg-bg active:bg-line/40 disabled:border-line disabled:bg-bg disabled:text-muted/70 disabled:shadow-none',
-  danger: 'border border-red/35 bg-card text-red hover:border-red hover:bg-red hover:text-white active:bg-red active:text-white disabled:opacity-50 disabled:hover:border-red/35 disabled:hover:bg-card disabled:hover:text-red',
+  danger: 'border border-red bg-red text-white hover:opacity-90 disabled:opacity-50',
   ghost: 'text-brand hover:bg-brand-light active:bg-brand-light disabled:text-muted/60 disabled:hover:bg-transparent',
 };
 const SIZES = {
@@ -172,6 +172,8 @@ export function Modal({ title, onClose, children, footer, wide }) {
 
 export function Confirm({ title, message, confirmLabel = 'Delete', onConfirm, onClose }) {
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState('');
+  const needsTyping = /delete|remove/i.test(confirmLabel);
   return (
     <Modal
       title={title}
@@ -184,6 +186,7 @@ export function Confirm({ title, message, confirmLabel = 'Delete', onConfirm, on
           <Button
             variant="danger"
             loading={busy}
+            disabled={busy || (needsTyping && typed.trim() !== 'DELETE')}
             onClick={async () => {
               setBusy(true);
               try {
@@ -199,6 +202,13 @@ export function Confirm({ title, message, confirmLabel = 'Delete', onConfirm, on
       }
     >
       <p className="text-[14px] text-ink">{message}</p>
+      {needsTyping && (
+        <>
+          <p className="mb-1 mt-3 text-[13px]">Type <b>DELETE</b> to confirm.</p>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="DELETE" aria-label="Type DELETE to confirm" autoComplete="off"
+            className="w-full rounded-md border border-line bg-card px-3 py-2 text-[14px] text-ink" />
+        </>
+      )}
     </Modal>
   );
 }
