@@ -149,3 +149,6 @@ Route::get('media/{path}', function (string $path) {
 
     return $disk->response($path, null, ['Cache-Control' => 'public, max-age=86400']);
 })->where('path', '(logos|inspections)/.+\.(jpg|jpeg|png|webp)');
+
+// Permanent delete (admin only)
+Route::middleware(['auth:sanctum', 'role:admin'])->delete('deleted-establishments/{id}', [\App\Http\Controllers\Api\EstablishmentPurgeController::class, 'destroy']);

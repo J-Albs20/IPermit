@@ -1,3 +1,4 @@
+import PurgeButton from './PurgeButton';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { errorMessage } from '../lib/api';
@@ -75,9 +76,10 @@ export function DeletedEstablishments() {
           {!rows.length && <p>Nothing has been deleted.</p>}
           <ul>
             {rows.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-3 border-b border-line py-2">
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-2">
                 <span>{e.business_name}</span>
                 <Button size="sm" variant="secondary" loading={restoring === e.id} disabled={restoring !== null} onClick={() => restore(e.id)}>{restoring === e.id ? 'Restoring…' : 'Restore'}</Button>
+                <PurgeButton id={e.id} name={e.business_name} onDone={() => setRows((list) => list.filter((x) => x.id !== e.id))} />
               </li>
             ))}
           </ul>
