@@ -67,7 +67,7 @@ export default function EstablishmentDetails() {
           </div>
           {e.photo_url
             ? <a href={e.photo_url} target="_blank" rel="noreferrer" title="Photo taken by the inspector. Click to enlarge." className="block h-24 w-36 shrink-0 overflow-hidden rounded-md border border-line"><img src={e.photo_url} alt={`Photo of ${e.business_name}`} className="h-full w-full object-cover" /></a>
-            : <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-md border border-dashed border-line px-2 text-center text-[12px] text-muted">No photo yet. The inspector takes it when the inspection starts.</div>}
+            : !e.logo_url && <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-md border border-dashed border-line px-2 text-center text-[12px] text-muted">No photo yet. The inspector takes it when the inspection starts.</div>}
           <div className="flex flex-wrap gap-2">
             <DeleteEstablishment id={e.id} name={e.business_name} />
             <Button variant="secondary" icon={Pencil} onClick={() => setModal('edit')}>Edit</Button>
