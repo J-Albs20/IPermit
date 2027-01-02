@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class InspectionPhoto extends Model
 {
+    use \App\Models\Concerns\FillsEstablishmentPicture;
+
     protected $fillable = ['inspection_id', 'path'];
 
     protected $casts = ['inspection_id' => 'string'];
