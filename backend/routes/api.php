@@ -142,3 +142,10 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::post('deleted-establishments/{id}/restore', [\App\Http\Controllers\Api\EstablishmentTrashController::class, 'restore']);
     Route::delete('establishments/{establishment}', [\App\Http\Controllers\Api\EstablishmentTrashController::class, 'destroy']);
 });
+
+Route::get('media/{path}', function (string $path) {
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    abort_unless($disk->exists($path), 404);
+
+    return $disk->response($path, null, ['Cache-Control' => 'public, max-age=86400']);
+})->where('path', '(logos|inspections)/.+\.(jpg|jpeg|png|webp)');
